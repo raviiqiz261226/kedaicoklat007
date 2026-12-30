@@ -506,8 +506,67 @@ let openingCashToday=null;
 async function refreshOpeningCash(day=localDateKey()){ openingCashToday = await getOpeningCashRow(day); return openingCashToday; }
 function getOpeningCash(){ return openingCashToday && openingCashToday.date===localDateKey()?openingCashToday:null; }
 function getOpeningCashForDate(day){ return openingCashCache[day] || null; }
-function renderOpeningCash(){let panel=document.getElementById("openingCashPanel");if(!panel)return;let entry=getOpeningCash(),controls=document.getElementById("openingCashControls"),status=document.getElementById("openingCashStatus"),help=document.getElementById("openingCashHelp"),meta=document.getElementById("openingCashMeta");let hasTodayTx=tx.some(t=>localDateKey(new Date(t.date))===localDateKey()&&(t.status||"Selesai")!=="Dibatalkan");if(entry){status.textContent="Sudah dicatat";status.style.background="#e4f2e9";status.style.color="#26764c";help.textContent="Kas awal dapat diperbarui kapan saja. Nilainya dicatat terpisah dari omzet penjualan.";}else{status.textContent="Belum diisi";status.style.background="#fff0df";status.style.color="#9b571f";help.textContent=hasTodayTx?"Ada transaksi uji coba hari ini. Anda tetap dapat memasukkan kas awal sekarang; tandai sebagai input susulan untuk menjaga kejelasan laporan.":"Masukkan uang tunai yang tersedia di laci kas pada awal operasional hari ini.";}controls.innerHTML=`<input id="openingCashAmount" type="number" min="0" inputmode="numeric" value="${entry?Number(entry.amount):''}" placeholder="Jumlah kas awal (Rp)"><button class="primary" onclick="saveOpeningCash()">${entry?"Perbarui Kas Awal":"Simpan Kas Awal"}</button>`;meta.textContent=entry?`Terakhir dicatat oleh ${entry.by||"Petugas"} - ${new Date(entry.at).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"})}${entry.backfilled?" - Input susulan setelah transaksi uji coba":""}`:(hasTodayTx?"Catatan: input ini dibuat setelah transaksi hari ini, bukan saldo pembukaan historis yang terverifikasi.":"Kas awal bukan omzet dan tidak menambah penjualan.");}
-async function saveOpeningCash(){if(!currentUser)return;if(!isAdmin())return alert("Hanya Owner yang dapat mencatat atau mengubah kas awal.");let field=document.getElementById("openingCashAmount"),amount=Number(field?.value);if(!field||field.value.trim()===""||!Number.isFinite(amount)||amount<0)return alert("Masukkan jumlah kas awal yang valid (nol atau lebih).");let previous=getOpeningCash(),hasTodayTx=tx.some(t=>localDateKey(new Date(t.date))===localDateKey()&&(t.status||"Selesai")!=="Dibatalkan");if(hasTodayTx&&!previous&&!confirm("Transaksi uji coba sudah ada hari ini. Kas awal akan dicatat sebagai INPUT SUSULAN dan tidak mengubah transaksi lama. Lanjutkan?"))return;let entry={date:localDateKey(),amount,by:currentUser.name,at:new Date().toISOString(),backfilled:!!(hasTodayTx||previous?.backfilled),previousAmount:previous?previous.amount:null};try{await upsertOpeningCashRow(entry);openingCashToday=entry;renderOpeningCash();alert("Kas awal berhasil disimpan. Nilai ini tetap terpisah dari omzet penjualan.");}catch(e){console.error(e);alert("Gagal menyimpan kas awal: "+(e.message||e));}}
+function renderOpeningCash(){
+  let panel=document.getElementById("openingCashPanel"); if(!panel) return;
+  let entry=getOpeningCash(),controls=document.getElementById("openingCashControls"),status=document.getElementById("openingCashStatus"),help=document.getElementById("openingCashHelp"),meta=document.getElementById("openingCashMeta");
+  let hasTodayTx=tx.some(t=>localDateKey(new Date(t.date))===localDateKey()&&(t.status||"Selesai")!=="Dibatalkan");
+  const isOwnerFull = currentUser && isAdmin() && currentMode!=='owner_cover';
+  const isCover = currentUser && isAdmin() && currentMode==='owner_cover';
+  const isCashier = currentUser && !isAdmin();
+  const canFillByShift = (isCashier || isCover) && currentShift && isShiftTime(currentShift);
+  const canEditByOwner = isOwnerFull && !!entry;
+  const canReset = isOwnerFull;
+
+  if(entry){status.textContent="Sudah dicatat";status.style.background="#e4f2e9";status.style.color="#26764c";}
+  else {status.textContent="Belum diisi";status.style.background="#fff0df";status.style.color="#9b571f";}
+
+  if(isOwnerFull){
+    help.textContent = entry ? "Mode Owner penuh: Anda hanya bisa mengubah kas awal jika ada kesalahan input kasir." : "Mode Owner penuh: kas awal diisi oleh kasir/pengganti shift saat buka shift sesuai jam shift.";
+  } else if(isCover){
+    help.textContent = canFillByShift ? "Mode Owner pengganti kasir: isi kas awal sesuai shift yang sedang dibuka." : "Kas awal hanya bisa diisi saat jam shift yang sesuai ("+shiftLabel(currentShift||'')+").";
+  } else {
+    help.textContent = canFillByShift ? "Isi kas awal saat buka shift sesuai jam shift." : "Kas awal hanya bisa diisi saat jam shift yang sesuai ("+shiftLabel(currentShift||currentUser?.shift||'shift1')+").";
+  }
+
+  const disabled = !(canFillByShift || canEditByOwner);
+  const btnLabel = entry ? (isOwnerFull ? "Ubah Kas Awal" : "Perbarui Kas Awal") : "Simpan Kas Awal";
+  controls.innerHTML = `<input id="openingCashAmount" type="number" min="0" inputmode="numeric" value="${entry?Number(entry.amount):''}" placeholder="Jumlah kas awal (Rp)" ${disabled?'disabled':''} style="${disabled?'opacity:.6;cursor:not-allowed':''}">
+    <button class="primary" onclick="saveOpeningCash()" ${disabled?'disabled':''} style="${disabled?'opacity:.5;cursor:not-allowed':''}">${btnLabel}</button>
+    ${canReset?'<button class="btn-icon danger" onclick="resetOpeningCashToday()">Reset Kas Awal</button>':''}`;
+  meta.textContent = entry ? `Terakhir dicatat oleh ${entry.by||"Petugas"} - ${new Date(entry.at).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"})}${entry.backfilled?" - Input susulan":""}` : (hasTodayTx?"Catatan: ada transaksi hari ini, input kas awal akan tercatat sebagai input susulan.":"Kas awal bukan omzet dan tidak menambah penjualan.");
+}
+async function saveOpeningCash(){
+  if(!currentUser) return;
+  const isOwnerFull = isAdmin() && currentMode!=='owner_cover';
+  const isCover = isAdmin() && currentMode==='owner_cover';
+  const isCashier = !isAdmin();
+  const shift = currentShift;
+  const previous=getOpeningCash();
+  if(isOwnerFull){
+    if(!previous) return alert('Kas awal diisi oleh kasir/pengganti shift saat buka shift sesuai jam shift. Owner mode penuh hanya bisa mengubah kas awal jika ada kesalahan input.');
+  } else {
+    if(!shift || !isShiftTime(shift)) return alert('Kas awal hanya bisa diisi pada jam shift yang sesuai ('+shiftLabel(shift||'')+').');
+  }
+  let field=document.getElementById("openingCashAmount"),amount=Number(field?.value);
+  if(!field||field.value.trim()===""||!Number.isFinite(amount)||amount<0)return alert("Masukkan jumlah kas awal yang valid (nol atau lebih).");
+  let hasTodayTx=tx.some(t=>localDateKey(new Date(t.date))===localDateKey()&&(t.status||"Selesai")!=="Dibatalkan");
+  if(hasTodayTx&&!previous&&!confirm("Transaksi uji coba sudah ada hari ini. Kas awal akan dicatat sebagai INPUT SUSULAN dan tidak mengubah transaksi lama. Lanjutkan?"))return;
+  let entry={date:localDateKey(),amount,by:currentUser.name,at:new Date().toISOString(),backfilled:!!(hasTodayTx||previous?.backfilled),previousAmount:previous?previous.amount:null};
+  try{await upsertOpeningCashRow(entry);openingCashToday=entry;renderOpeningCash();alert("Kas awal berhasil disimpan. Nilai ini tetap terpisah dari omzet penjualan.");}catch(e){console.error(e);alert("Gagal menyimpan kas awal: "+(e.message||e));}
+}
+async function resetOpeningCashToday(){
+  if(!currentUser) return;
+  if(!(isAdmin() && currentMode!=='owner_cover')) return alert('Hanya Owner mode penuh yang dapat reset kas awal.');
+  const date=localDateKey();
+  if(!confirm('Reset data kas awal untuk hari ini ('+date+')?')) return;
+  try{
+    const {error}=await sb.from(DB.opening_cash).delete().eq('business_date', date);
+    if(error) throw error;
+    if(openingCashToday && openingCashToday.date===date) openingCashToday=null;
+    renderOpeningCash();
+    alert('Kas awal hari ini berhasil direset.');
+  }catch(e){ console.error(e); alert('Gagal reset kas awal: '+(e.message||e)); }
+}
 
 function getShiftSession(date, shift){ return shiftSessions.find(s=>s.date===date && s.shift===shift) || null; }
 async function resetTodayShiftSessions(){
