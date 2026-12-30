@@ -625,16 +625,24 @@ async function openShiftSession(shift){
   const date=localDateKey();
   const existing=getShiftSession(date,shift);
   if(existing && existing.status==='open') return alert('Shift ini sudah dibuka.');
-  const amountStr=prompt('Masukkan modal awal kas untuk '+shiftLabel(shift)+':', existing?String(existing.openingCash||0):'0');
-  if(amountStr===null) return;
-  const amount=Number(amountStr); if(!Number.isFinite(amount)||amount<0) return alert('Nominal tidak valid.');
-  const row={business_date:date, shift, status:'open', opened_at:new Date().toISOString(), opened_by:currentUser.name, opening_cash:amount, closed_at:null, closed_by:null, closing_cash:null, note: existing?('Dibuka ulang oleh '+currentUser.name):null};
+  const oc=getOpeningCash();
+  if(!oc){
+    if(isSuperAdmin()){
+      alert('Isi Modal Awal Kas terlebih dahulu, lalu klik Buka '+shiftLabel(shift)+'.');
+    } else {
+      alert('Modal Awal Kas belum diisi. Minta kasir/pengganti kasir yang bertugas mengisi Modal Awal Kas sesuai jam shift, lalu buka shift.');
+    }
+    const inp=document.getElementById('openingCashAmount'); if(inp){ inp.focus(); inp.scrollIntoView({behavior:'smooth',block:'center'}); }
+    return;
+  }
+  const amount=Number(oc.amount||0);
+  const row={business_date:date, shift, status:'open', opened_at:new Date().toISOString(), opened_by:currentUser.name, opening_cash:amount, closed_at:null, closed_by:null, closing_cash:null, note: existing?('Dibuka ulang oleh '+currentUser.name):('Modal awal dari Kas Awal')};
   try{
     const {data,error}=await sb.from(DB.shift_sessions).upsert(row,{onConflict:'business_date,shift'}).select().single();
     if(error) throw error;
     const s=mapShiftSession(data); const i=shiftSessions.findIndex(x=>x.date===s.date&&x.shift===s.shift); if(i>=0) shiftSessions[i]=s; else shiftSessions.unshift(s);
     await addAudit('open_shift', 'Buka '+shiftLabel(shift)+' tanggal '+date+' modal '+amount, date);
-    renderShiftSessions(); alert(shiftLabel(shift)+' berhasil dibuka.');
+    renderShiftSessions(); alert(shiftLabel(shift)+' berhasil dibuka (modal awal: '+fmt(amount)+').');
   }catch(e){ console.error(e); alert('Gagal membuka shift: '+(e.message||e)+'\n\nPastikan tabel shift_sessions sudah dibuat di Supabase.'); }
 }
 async function closeShiftSession(shift){
