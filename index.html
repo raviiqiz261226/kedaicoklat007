@@ -516,8 +516,8 @@ function renderShiftSessions(){
   const set=(id,s)=>{
     const el=document.getElementById(id); if(!el) return;
     if(!s){ el.textContent='Belum dibuka.'; return; }
-    if(s.status==='open') el.textContent='Dibuka '+new Date(s.openedAt).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})+' oleh '+(s.openedBy||'-')+' ? Modal '+fmt(s.openingCash||0);
-    else el.textContent='Ditutup '+(s.closedAt?new Date(s.closedAt).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'')+' oleh '+(s.closedBy||'-')+' ? Modal '+fmt(s.openingCash||0)+(s.closingCash!=null?' ? Kas akhir '+fmt(s.closingCash):'');
+    if(s.status==='open') el.textContent='Dibuka '+new Date(s.openedAt).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})+' oleh '+(s.openedBy||'-')+' - Modal '+fmt(s.openingCash||0);
+    else el.textContent='Ditutup '+(s.closedAt?new Date(s.closedAt).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'')+' oleh '+(s.closedBy||'-')+' - Modal '+fmt(s.openingCash||0)+(s.closingCash!=null?' - Kas akhir '+fmt(s.closingCash):'');
   };
   set('shift1SessionInfo',s1); set('shift2SessionInfo',s2);
   const st=document.getElementById('shiftSessionStatus');
@@ -1150,13 +1150,13 @@ function updateDashboardInsights(){
 async function initApp(){
   const hint=document.querySelector('.login-hint');
   const addr='Jln. Ngawi-Solo, Sambirejo, Mantingan, Kec. Mantingan, Kab. Ngawi, 63261';
-  if(hint) hint.textContent=addr + ' ? Memuat data...';
+  if(hint) hint.textContent=addr + ' - Memuat data...';
   try{
     await loadAll();
     if(hint) hint.textContent=addr;
   }catch(e){
     console.error(e);
-    if(hint) hint.textContent=addr + ' ? Gagal memuat database.';
+    if(hint) hint.textContent=addr + ' - Gagal memuat database.';
     alert('Gagal memuat data awal: '+(e.message||e));
   }
 }
