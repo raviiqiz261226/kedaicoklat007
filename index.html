@@ -251,10 +251,10 @@ main{padding-bottom:110px}
 <div class="greet"><h2>Selamat datang 👋</h2><p>Ringkasan aktivitas kedai hari ini.</p></div>
 <div class="panel" id="openingCashPanel"><div class="panelhead"><h3>Modal Awal Kas</h3><span class="pill" id="openingCashStatus">Belum diisi</span></div><p class="muted" id="openingCashHelp">Masukkan saldo uang tunai yang tersedia di laci kas. Kas awal bukan omzet penjualan.</p><div class="opening-cash-controls" id="openingCashControls"><input id="openingCashAmount" type="number" min="0" inputmode="numeric" placeholder="Jumlah uang awal (Rp)"><button class="primary" onclick="saveOpeningCash()">Simpan Modal Awal</button></div><div class="muted" id="openingCashMeta"></div></div>
 <div class="panel" id="shiftSessionPanel"><div class="panelhead"><h3>Sesi Shift Kasir</h3><span class="pill" id="shiftSessionStatus">-</span></div>
-  <p class="muted" id="shiftSessionHelp">Buka/tutup shift agar transaksi tercatat rapi per shift.</p>
+  <p class="muted" id="shiftSessionHelp">Buka/tutup shift agar transaksi tercatat rapi per shift. Tombol aktif hanya pada jam shift yang sesuai.</p>
   <div class="form-grid" style="margin-top:10px">
-    <div class="field"><label>Shift 1 (08.00-16.00)</label><div class="action-group" style="justify-content:flex-start"><button class="btn-icon edit" onclick="openShiftSession('shift1')">Buka Shift 1</button><button class="btn-icon danger" onclick="closeShiftSession('shift1')">Tutup Shift 1</button></div><div class="muted" id="shift1SessionInfo" style="margin-top:6px"></div></div>
-    <div class="field"><label>Shift 2 (14.00-21.00)</label><div class="action-group" style="justify-content:flex-start"><button class="btn-icon edit" onclick="openShiftSession('shift2')">Buka Shift 2</button><button class="btn-icon danger" onclick="closeShiftSession('shift2')">Tutup Shift 2</button></div><div class="muted" id="shift2SessionInfo" style="margin-top:6px"></div></div>
+    <div class="field"><label>Shift 1 (08.00-16.00)</label><div class="action-group" style="justify-content:flex-start"><button class="btn-icon edit" id="openShift1Btn" onclick="openShiftSession('shift1')">Buka Shift 1</button><button class="btn-icon danger" id="closeShift1Btn" onclick="closeShiftSession('shift1')">Tutup Shift 1</button></div><div class="muted" id="shift1SessionInfo" style="margin-top:6px"></div></div>
+    <div class="field"><label>Shift 2 (14.00-21.00)</label><div class="action-group" style="justify-content:flex-start"><button class="btn-icon edit" id="openShift2Btn" onclick="openShiftSession('shift2')">Buka Shift 2</button><button class="btn-icon danger" id="closeShift2Btn" onclick="closeShiftSession('shift2')">Tutup Shift 2</button></div><div class="muted" id="shift2SessionInfo" style="margin-top:6px"></div></div>
   </div>
 </div>
 <div class="stats"><div class="stat"><small>Omzet Hari Ini</small><b id="todayRevenue">Rp0</b><em>● Penjualan</em></div><div class="stat"><small>Transaksi</small><b id="todayCount">0</b><em>● Pesanan</em></div><div class="stat"><small>Produk Terjual</small><b id="todayUnits">0</b><em>● Item</em></div><div class="stat"><small>Rata-rata Pesanan</small><b id="avgOrder">Rp0</b><em>● Per transaksi</em></div></div><div class="insight-grid" id="dashboardInsights"><div class="insight-card"><small>Perbandingan omzet</small><b id="revenueCompare">—</b><span id="revenueCompareNote">Dibandingkan hari sebelumnya</span></div><div class="insight-card"><small>Estimasi laba kotor hari ini</small><b id="grossToday">Rp0</b><span>Omzet dikurangi HPP tercatat</span></div><div class="insight-card"><small>Stok perlu perhatian</small><b id="lowStockCount">0 bahan</b><span id="lowStockNote">Bahan di bawah batas minimum</span></div></div><div class="panel"><div class="panelhead"><h3>Perhatian Stok</h3><span class="pill">Pantauan Owner</span></div><div id="dashboardLowStock" class="low-stock-list"></div></div><div class="panel"><div class="panelhead"><h3>Rincian Pembayaran</h3><div style="display:flex;gap:8px;align-items:center"><select id="paymentShiftFilter" style="width:auto;max-width:180px;padding:7px" onchange="dashboard()"><option value="auto">Sesuai shift saat ini</option><option value="daily">Harian (gabungan)</option><option value="shift1">Shift 1</option><option value="shift2">Shift 2</option></select></div></div><div class="muted" id="shiftInfo" style="margin-bottom:8px">Semua shift</div><div class="payment-summary" id="paymentSummary"></div></div>
@@ -509,6 +509,12 @@ function renderOpeningCash(){let panel=document.getElementById("openingCashPanel
 async function saveOpeningCash(){if(!currentUser)return;if(!isAdmin())return alert("Hanya Owner yang dapat mencatat atau mengubah kas awal.");let field=document.getElementById("openingCashAmount"),amount=Number(field?.value);if(!field||field.value.trim()===""||!Number.isFinite(amount)||amount<0)return alert("Masukkan jumlah kas awal yang valid (nol atau lebih).");let previous=getOpeningCash(),hasTodayTx=tx.some(t=>localDateKey(new Date(t.date))===localDateKey()&&(t.status||"Selesai")!=="Dibatalkan");if(hasTodayTx&&!previous&&!confirm("Transaksi uji coba sudah ada hari ini. Kas awal akan dicatat sebagai INPUT SUSULAN dan tidak mengubah transaksi lama. Lanjutkan?"))return;let entry={date:localDateKey(),amount,by:currentUser.name,at:new Date().toISOString(),backfilled:!!(hasTodayTx||previous?.backfilled),previousAmount:previous?previous.amount:null};try{await upsertOpeningCashRow(entry);openingCashToday=entry;renderOpeningCash();alert("Kas awal berhasil disimpan. Nilai ini tetap terpisah dari omzet penjualan.");}catch(e){console.error(e);alert("Gagal menyimpan kas awal: "+(e.message||e));}}
 
 function getShiftSession(date, shift){ return shiftSessions.find(s=>s.date===date && s.shift===shift) || null; }
+function isShiftTime(shift, d=new Date()){
+  const mins=d.getHours()*60+d.getMinutes();
+  if(shift==='shift1') return mins>=8*60 && mins<=16*60;
+  if(shift==='shift2') return mins>=14*60 && mins<=21*60;
+  return false;
+}
 function renderShiftSessions(){
   const today=localDateKey();
   const s1=getShiftSession(today,'shift1');
@@ -522,9 +528,14 @@ function renderShiftSessions(){
   set('shift1SessionInfo',s1); set('shift2SessionInfo',s2);
   const st=document.getElementById('shiftSessionStatus');
   if(st){ const openCount=[s1,s2].filter(x=>x&&x.status==='open').length; st.textContent=openCount?('Ada '+openCount+' shift aktif'):'Belum ada shift aktif'; st.style.background=openCount?'#e4f2e9':'#fff0df'; st.style.color=openCount?'#26764c':'#9b571f'; }
+  const can1=isShiftTime('shift1'), can2=isShiftTime('shift2');
+  [['openShift1Btn',can1],['closeShift1Btn',can1],['openShift2Btn',can2],['closeShift2Btn',can2]].forEach(([id,enabled])=>{ const b=document.getElementById(id); if(b){ b.disabled=!enabled; b.style.opacity=enabled?'1':'.45'; b.style.cursor=enabled?'pointer':'not-allowed'; } });
+  const help=document.getElementById('shiftSessionHelp');
+  if(help) help.textContent = 'Tombol aktif hanya pada jam shift yang sesuai (Shift 1: 08.00-16.00, Shift 2: 14.00-21.00).';
 }
 async function openShiftSession(shift){
   if(!currentUser) return;
+  if(!isShiftTime(shift)) return alert('Tombol buka shift hanya aktif pada jam '+shiftLabel(shift)+'.');
   const date=localDateKey();
   const existing=getShiftSession(date,shift);
   if(existing && existing.status==='open') return alert('Shift ini sudah dibuka.');
@@ -542,6 +553,7 @@ async function openShiftSession(shift){
 }
 async function closeShiftSession(shift){
   if(!currentUser) return;
+  if(!isShiftTime(shift)) return alert('Tombol tutup shift hanya aktif pada jam '+shiftLabel(shift)+'.');
   const date=localDateKey();
   const existing=getShiftSession(date,shift);
   if(!existing || existing.status!=='open') return alert('Shift ini belum dibuka.');
