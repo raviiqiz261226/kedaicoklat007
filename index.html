@@ -645,23 +645,48 @@ async function openShiftSession(shift){
     renderShiftSessions(); alert(shiftLabel(shift)+' berhasil dibuka (modal awal: '+fmt(amount)+').');
   }catch(e){ console.error(e); alert('Gagal membuka shift: '+(e.message||e)+'\n\nPastikan tabel shift_sessions sudah dibuat di Supabase.'); }
 }
+function shiftRange(shift){
+  if(shift==='shift1') return {start:8*60, end:16*60};
+  if(shift==='shift2') return {start:14*60, end:21*60};
+  return {start:0,end:24*60};
+}
+function calcExpectedClosingCash(date, shift){
+  const opening = Number((getShiftSession(date,shift)?.openingCash) ?? (getOpeningCash()?.amount) ?? 0);
+  const omzet = tx.filter(t=>{
+    if(localDateKey(new Date(t.date))!==date) return false;
+    if((t.status||'Selesai')==='Dibatalkan') return false;
+    const ts = t.shift || shiftFromTx(t);
+    return ts===shift;
+  }).reduce((s,t)=>s+Number(t.total||0),0);
+  const range=shiftRange(shift);
+  const expenseTotal = expenses.filter(e=>{
+    if(localDateKey(new Date(e.date))!==date) return false;
+    const d=new Date(e.date); const mins=d.getHours()*60+d.getMinutes();
+    // if expense has no meaningful time (00:00) include it for the shift that is being closed? include when within range or when time is midnight and shift1
+    if(mins===0 && (d.getHours()===0 && d.getMinutes()===0)) return shift==='shift1'; // fallback
+    return mins>=range.start && mins<=range.end;
+  }).reduce((s,e)=>s+Number(e.amount||0),0);
+  return {opening, omzet, expenseTotal, expected: opening + omzet - expenseTotal};
+}
 async function closeShiftSession(shift){
   if(!currentUser) return;
   if(!isSuperAdmin() && !isShiftTime(shift)) return alert('Tombol tutup shift hanya aktif pada jam '+shiftLabel(shift)+'.');
   const date=localDateKey();
   const existing=getShiftSession(date,shift);
   if(!existing || existing.status!=='open') return alert('Shift ini belum dibuka.');
-  const cashStr=prompt('Masukkan jumlah uang fisik di laci saat tutup (kas akhir, opsional) untuk '+shiftLabel(shift)+':','');
+  const calc=calcExpectedClosingCash(date, shift);
+  const info = 'Perhitungan otomatis:\nKas awal: '+fmt(calc.opening)+'\n+ Omzet '+shiftLabel(shift)+': '+fmt(calc.omzet)+'\n- Pengeluaran shift: '+fmt(calc.expenseTotal)+'\n= Kas akhir seharusnya: '+fmt(calc.expected)+'\n\nSilakan cek uang fisik. Anda bisa ubah nominal jika berbeda.';
+  const cashStr=prompt(info+'\n\nMasukkan jumlah uang fisik di laci saat tutup (kas akhir):', String(calc.expected));
   if(cashStr===null) return;
   const closingCash = cashStr===''? null : Number(cashStr);
   if(closingCash!==null && (!Number.isFinite(closingCash)||closingCash<0)) return alert('Nominal kas akhir tidak valid.');
-  const note=prompt('Catatan penutupan shift (opsional):','')||'';
+  const note=prompt('Catatan penutupan shift (opsional, mis. selisih uang):','')||'';
   try{
     const {data,error}=await sb.from(DB.shift_sessions).update({status:'closed',closed_at:new Date().toISOString(),closed_by:currentUser.name,closing_cash:closingCash,note}).eq('id',existing.id).select().single();
     if(error) throw error;
     const s=mapShiftSession(data); const i=shiftSessions.findIndex(x=>x.id===s.id); if(i>=0) shiftSessions[i]=s;
-    await addAudit('close_shift', 'Tutup '+shiftLabel(shift)+' tanggal '+date+(closingCash!=null?(' kas akhir '+closingCash):''), date);
-    renderShiftSessions(); alert(shiftLabel(shift)+' berhasil ditutup.');
+    await addAudit('close_shift', 'Tutup '+shiftLabel(shift)+' tanggal '+date+' kas akhir '+(closingCash??'-')+' (otomatis '+calc.expected+')', date);
+    renderShiftSessions(); alert(shiftLabel(shift)+' berhasil ditutup. Kas akhir: '+fmt(closingCash||0));
   }catch(e){ console.error(e); alert('Gagal menutup shift: '+(e.message||e)); }
 }
 
