@@ -606,14 +606,20 @@ async function resetTodayShiftSessions(){
   if(!currentUser) return;
   if(!isAdmin()) return alert('Hanya Owner yang dapat reset sesi shift.');
   const date=localDateKey();
-  if(!confirm('Reset semua sesi shift untuk hari ini ('+date+')? Data buka/tutup shift hari ini akan dihapus.')) return;
+  if(!confirm('Reset semua sesi shift untuk hari ini ('+date+')? Data buka/tutup shift dan kas awal hari ini akan dihapus.')) return;
   try{
     const {error}=await sb.from(DB.shift_sessions).delete().eq('business_date', date);
     if(error) throw error;
+    // also reset opening cash for the day
+    const {error:ocErr}=await sb.from(DB.opening_cash).delete().eq('date', date);
+    if(ocErr) console.warn('Reset opening cash failed', ocErr);
     shiftSessions = shiftSessions.filter(s=>s.date!==date);
-    await addAudit('reset_shift_session', 'Reset sesi shift hari ini ('+date+')', date);
+    if(openingCashToday && openingCashToday.date===date) openingCashToday=null;
+    if(openingCashCache) delete openingCashCache[date];
+    await addAudit('reset_shift_session', 'Reset sesi shift + kas awal hari ini ('+date+')', date);
     renderShiftSessions();
-    alert('Sesi shift hari ini berhasil direset.');
+    renderOpeningCash();
+    alert('Sesi shift dan kas awal hari ini berhasil direset.');
   }catch(e){ console.error(e); alert('Gagal reset sesi shift: '+(e.message||e)); }
 }
 
