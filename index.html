@@ -510,6 +510,7 @@ function renderOpeningCash(){
   let panel=document.getElementById("openingCashPanel"); if(!panel) return;
   let entry=getOpeningCash(),controls=document.getElementById("openingCashControls"),status=document.getElementById("openingCashStatus"),help=document.getElementById("openingCashHelp"),meta=document.getElementById("openingCashMeta");
   let hasTodayTx=tx.some(t=>localDateKey(new Date(t.date))===localDateKey()&&(t.status||"Selesai")!=="Dibatalkan");
+  const isSuper = currentUser && isSuperAdmin();
   const isOwnerFull = currentUser && isAdmin() && currentMode!=='owner_cover';
   const isCover = currentUser && isAdmin() && currentMode==='owner_cover';
   const isCashier = currentUser && !isAdmin();
@@ -520,7 +521,9 @@ function renderOpeningCash(){
   if(entry){status.textContent="Sudah dicatat";status.style.background="#e4f2e9";status.style.color="#26764c";}
   else {status.textContent="Belum diisi";status.style.background="#fff0df";status.style.color="#9b571f";}
 
-  if(isOwnerFull){
+  if(isSuper){
+    help.textContent = "Superadmin: akses penuh (tanpa pembatasan jam). Anda dapat isi/ubah/reset kas awal.";
+  } else if(isOwnerFull){
     help.textContent = entry ? "Mode Owner penuh: Anda hanya bisa mengubah kas awal jika ada kesalahan input kasir." : "Mode Owner penuh: kas awal diisi oleh kasir/pengganti shift saat buka shift sesuai jam shift.";
   } else if(isCover){
     help.textContent = canFillByShift ? "Mode Owner pengganti kasir: isi kas awal sesuai shift yang sedang dibuka." : "Kas awal hanya bisa diisi saat jam shift yang sesuai ("+shiftLabel(currentShift||'')+").";
@@ -528,8 +531,8 @@ function renderOpeningCash(){
     help.textContent = canFillByShift ? "Isi kas awal saat buka shift sesuai jam shift." : "Kas awal hanya bisa diisi saat jam shift yang sesuai ("+shiftLabel(currentShift||currentUser?.shift||'shift1')+").";
   }
 
-  const disabled = !(canFillByShift || canEditByOwner);
-  const btnLabel = entry ? (isOwnerFull ? "Ubah Kas Awal" : "Perbarui Kas Awal") : "Simpan Kas Awal";
+  const disabled = isSuper ? false : !(canFillByShift || canEditByOwner);
+  const btnLabel = entry ? ((isOwnerFull && !isCover) ? "Ubah Kas Awal" : "Perbarui Kas Awal") : "Simpan Kas Awal";
   controls.innerHTML = `<input id="openingCashAmount" type="number" min="0" inputmode="numeric" value="${entry?Number(entry.amount):''}" placeholder="Jumlah kas awal (Rp)" ${disabled?'disabled':''} style="${disabled?'opacity:.6;cursor:not-allowed':''}">
     <button class="primary" onclick="saveOpeningCash()" ${disabled?'disabled':''} style="${disabled?'opacity:.5;cursor:not-allowed':''}">${btnLabel}</button>
     ${canReset?'<button class="btn-icon danger" onclick="resetOpeningCashToday()">Reset Kas Awal</button>':''}`;
@@ -537,12 +540,15 @@ function renderOpeningCash(){
 }
 async function saveOpeningCash(){
   if(!currentUser) return;
+  const isSuper = isSuperAdmin();
   const isOwnerFull = isAdmin() && currentMode!=='owner_cover';
   const isCover = isAdmin() && currentMode==='owner_cover';
   const isCashier = !isAdmin();
   const shift = currentShift;
   const previous=getOpeningCash();
-  if(isOwnerFull){
+  if(isSuper){
+    // superadmin: no restrictions
+  } else if(isOwnerFull){
     if(!previous) return alert('Kas awal diisi oleh kasir/pengganti shift saat buka shift sesuai jam shift. Owner mode penuh hanya bisa mengubah kas awal jika ada kesalahan input.');
   } else {
     if(!shift || !isShiftTime(shift)) return alert('Kas awal hanya bisa diisi pada jam shift yang sesuai ('+shiftLabel(shift||'')+').');
@@ -607,14 +613,15 @@ function renderShiftSessions(){
   set('shift1SessionInfo',s1); set('shift2SessionInfo',s2);
   const st=document.getElementById('shiftSessionStatus');
   if(st){ const openCount=[s1,s2].filter(x=>x&&x.status==='open').length; st.textContent=openCount?('Ada '+openCount+' shift aktif'):'Belum ada shift aktif'; st.style.background=openCount?'#e4f2e9':'#fff0df'; st.style.color=openCount?'#26764c':'#9b571f'; }
-  const can1=isShiftTime('shift1'), can2=isShiftTime('shift2');
+  const isSuper=isSuperAdmin();
+  const can1=isSuper || isShiftTime('shift1'), can2=isSuper || isShiftTime('shift2');
   [['openShift1Btn',can1],['closeShift1Btn',can1],['openShift2Btn',can2],['closeShift2Btn',can2]].forEach(([id,enabled])=>{ const b=document.getElementById(id); if(b){ b.disabled=!enabled; b.style.opacity=enabled?'1':'.45'; b.style.cursor=enabled?'pointer':'not-allowed'; } });
   const help=document.getElementById('shiftSessionHelp');
-  if(help) help.textContent = 'Tombol aktif hanya pada jam shift yang sesuai (Shift 1: 08.00-16.00, Shift 2: 14.00-21.00).';
+  if(help) help.textContent = isSuper ? 'Superadmin: tombol buka/tutup shift aktif tanpa pembatasan jam.' : 'Tombol aktif hanya pada jam shift yang sesuai (Shift 1: 08.00-16.00, Shift 2: 14.00-21.00).';
 }
 async function openShiftSession(shift){
   if(!currentUser) return;
-  if(!isShiftTime(shift)) return alert('Tombol buka shift hanya aktif pada jam '+shiftLabel(shift)+'.');
+  if(!isSuperAdmin() && !isShiftTime(shift)) return alert('Tombol buka shift hanya aktif pada jam '+shiftLabel(shift)+'.');
   const date=localDateKey();
   const existing=getShiftSession(date,shift);
   if(existing && existing.status==='open') return alert('Shift ini sudah dibuka.');
@@ -632,7 +639,7 @@ async function openShiftSession(shift){
 }
 async function closeShiftSession(shift){
   if(!currentUser) return;
-  if(!isShiftTime(shift)) return alert('Tombol tutup shift hanya aktif pada jam '+shiftLabel(shift)+'.');
+  if(!isSuperAdmin() && !isShiftTime(shift)) return alert('Tombol tutup shift hanya aktif pada jam '+shiftLabel(shift)+'.');
   const date=localDateKey();
   const existing=getShiftSession(date,shift);
   if(!existing || existing.status!=='open') return alert('Shift ini belum dibuka.');
@@ -650,10 +657,11 @@ async function closeShiftSession(shift){
   }catch(e){ console.error(e); alert('Gagal menutup shift: '+(e.message||e)); }
 }
 
-async function login(){let u=document.getElementById("loginUsername").value.trim(),pw=document.getElementById("loginPassword").value,found=users.find(x=>x.username===u&&x.password===pw&&x.active!==false);if(!found){document.getElementById("loginError").textContent="Username atau password salah, atau akun tidak aktif.";return}currentUser=found;currentMode='owner';if(found.role==="admin"){ const ownerMode=document.getElementById('loginOwnerMode')?.value||'owner'; if(ownerMode==='owner_cover'){ currentMode='owner_cover'; currentShift=document.getElementById('loginShift').value||'shift1'; const reason=prompt('Alasan Owner masuk sebagai pengganti kasir:','Menggantikan kasir cuti/sakit/izin')||'Menggantikan kasir'; await addAudit('owner_cover_login', `${found.name} login sebagai pengganti kasir (${shiftLabel(currentShift)}). Alasan: ${reason}`, localDateKey()); } else { currentShift=null; } } else { const today=localDateKey(); const sch=getScheduleForCashier(today, found.username); const picked=document.getElementById("loginShift").value; if(sch){ currentShift=sch.shift; if(picked!==sch.shift){ const ok=confirm(`Jadwal hari ini Anda adalah ${shiftLabel(sch.shift)}.
+async function login(){let u=document.getElementById("loginUsername").value.trim(),pw=document.getElementById("loginPassword").value,found=users.find(x=>x.username===u&&x.password===pw&&x.active!==false);if(!found){document.getElementById("loginError").textContent="Username atau password salah, atau akun tidak aktif.";return}currentUser=found;currentMode='owner';const isSuper = (found.role==='superadmin' || found.username==='superadmin');
+if(found.role==="admin" || isSuper){ const ownerMode=document.getElementById('loginOwnerMode')?.value||'owner'; if(!isSuper && ownerMode==='owner_cover'){ currentMode='owner_cover'; currentShift=document.getElementById('loginShift').value||'shift1'; const reason=prompt('Alasan Owner masuk sebagai pengganti kasir:','Menggantikan kasir cuti/sakit/izin')||'Menggantikan kasir'; await addAudit('owner_cover_login', `${found.name} login sebagai pengganti kasir (${shiftLabel(currentShift)}). Alasan: ${reason}`, localDateKey()); } else { currentMode='owner'; currentShift=null; } } else { const today=localDateKey(); const sch=getScheduleForCashier(today, found.username); const picked=document.getElementById("loginShift").value; if(sch){ currentShift=sch.shift; if(picked!==sch.shift){ const ok=confirm(`Jadwal hari ini Anda adalah ${shiftLabel(sch.shift)}.
 Anda memilih ${shiftLabel(picked)}.
 
-Lanjutkan sebagai override darurat? (akan dicatat di log)`); if(!ok) return; const reason=prompt('Alasan override shift darurat:','Darurat operasional')||'Darurat operasional'; currentShift=picked; await addAudit('login_override', `${found.name} login override ke ${shiftLabel(picked)} (jadwal: ${shiftLabel(sch.shift)}). Alasan: ${reason}`, today); } } else { currentShift=picked || found.shift || 'shift1'; } }document.getElementById("loginError").textContent="";document.getElementById("loginScreen").classList.add("hidden");document.getElementById("appShell").classList.remove("hidden");let role=found.role==="admin"?(currentMode==='owner_cover'?`Owner - Pengganti Kasir ${shiftLabel(currentShift)}`:"Admin/Owner"):("Kasir - "+(currentShift==="shift2"?"Shift 2 (14.00-21.00)":"Shift 1 (08.00-16.00)"));document.getElementById("signedInAs").textContent=" - "+found.name+" ("+role+")";renderNav();paymentChanged();go("dashboard");}
+Lanjutkan sebagai override darurat? (akan dicatat di log)`); if(!ok) return; const reason=prompt('Alasan override shift darurat:','Darurat operasional')||'Darurat operasional'; currentShift=picked; await addAudit('login_override', `${found.name} login override ke ${shiftLabel(picked)} (jadwal: ${shiftLabel(sch.shift)}). Alasan: ${reason}`, today); } } else { currentShift=picked || found.shift || 'shift1'; } }document.getElementById("loginError").textContent="";document.getElementById("loginScreen").classList.add("hidden");document.getElementById("appShell").classList.remove("hidden");let role=isSuper?"Superadmin (Akses Penuh)":(found.role==="admin"?(currentMode==='owner_cover'?`Owner - Pengganti Kasir ${shiftLabel(currentShift)}`:"Admin/Owner"):("Kasir - "+(currentShift==="shift2"?"Shift 2 (14.00-21.00)":"Shift 1 (08.00-16.00)")));document.getElementById("signedInAs").textContent=" - "+found.name+" ("+role+")";renderNav();paymentChanged();go("dashboard");}
 function logout(){currentUser=null;currentShift=null;currentMode='owner';cart={};document.getElementById("appShell").classList.add("hidden");document.getElementById("loginScreen").classList.remove("hidden");document.getElementById("loginPassword").value="";refreshLoginShiftHint();}
 
 let currentMode='owner';
@@ -662,12 +670,14 @@ function refreshLoginShiftHint(){
   const wrap=document.getElementById("loginShiftWrap"), hint=document.getElementById("loginShiftHint"), sel=document.getElementById("loginShift");
   const ownerModeWrap=document.getElementById('loginOwnerModeWrap');
   const ownerMode=document.getElementById('loginOwnerMode')?.value || 'owner';
-  const isOwner=candidate&&candidate.role==='admin';
-  if(ownerModeWrap) ownerModeWrap.style.display=isOwner?'block':'none';
+  const isSuper = candidate && (candidate.role==='superadmin' || candidate.username==='superadmin');
+  const isOwner=candidate&&(candidate.role==='admin' || isSuper);
+  if(ownerModeWrap) ownerModeWrap.style.display=(isOwner && !isSuper)?'block':'none';
   if(isOwner){
-    const cover = ownerMode==='owner_cover';
+    const cover = (!isSuper && ownerMode==='owner_cover');
     wrap.style.display=cover?'block':'none';
-    if(hint) { hint.textContent = cover ? 'Owner bertugas sebagai pengganti kasir pada shift yang dipilih.' : ''; hint.style.color='#8b6a3d'; }
+    if(hint) { hint.textContent = isSuper ? 'Superadmin: akses penuh tanpa pembatasan jam.' : (cover ? 'Owner bertugas sebagai pengganti kasir pada shift yang dipilih.' : 'Mode Owner penuh: tidak perlu pilih shift.'); hint.style.color=isSuper?'#26764c':'#8b6a3d'; }
+    if(sel && !cover) sel.value='shift1';
     return;
   }
   wrap.style.display=candidate?'block':'none';
@@ -685,7 +695,8 @@ function refreshLoginShiftHint(){
   }
 }
 document.getElementById("loginUsername").addEventListener("input",refreshLoginShiftHint);
-function isAdmin(){return !!currentUser&&currentUser.role==="admin"} function requireAdmin(){if(!isAdmin()){alert("Akses dibatasi. Hanya Owner yang dapat membuka pengaturan ini.");go("dashboard");return false}return true}
+function isSuperAdmin(){return !!currentUser&&(currentUser.role==="superadmin"||currentUser.username==="superadmin")}
+function isAdmin(){return !!currentUser&&(currentUser.role==="admin"||currentUser.role==="superadmin"||currentUser.username==="superadmin")} function requireAdmin(){if(!isAdmin()){alert("Akses dibatasi. Hanya Owner yang dapat membuka pengaturan ini.");go("dashboard");return false}return true}
 function renderNav(){let items=[["dashboard","⌂","Beranda"],["cashier","▣","Kasir"],["history","◷","Riwayat"],["reports","▤","Laporan"]];items.push(["inventory","▦","Stok"]);if(isAdmin())items.push(["menu","☕","Menu"],["users","♙","Petugas"]);items.push(["logout","↪","Keluar"]);document.getElementById("mainNav").innerHTML=items.map(([id,ic,label])=>`<button onclick="${id==="logout"?"logout()":`go('${id}',this)`}"><span>${ic}</span>${label}</button>`).join("")}
 async function go(id,btn){if(document.getElementById("stockEditModal")&&!document.getElementById("stockEditModal").classList.contains("hidden"))closeStockModal();if(document.getElementById("cartFab"))document.getElementById("cartFab").classList.add("hidden");if(["menu","users"].includes(id)&&!requireAdmin())return;if(id==="inventory"&&!currentUser)return;document.querySelectorAll("main>section").forEach(s=>s.classList.add("hidden"));document.getElementById(id).classList.remove("hidden");document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));if(btn)btn.classList.add("active");if(id==="dashboard")await dashboard();if(id==="cashier"){renderProducts();renderCart()}if(id==="history"){historyPage=1;renderHistory();}if(id==="reports")await renderReports();if(id==="menu"){resetProductForm();renderMenu();renderPromoAdmin();renderRecipeEditor();}if(id==="users")renderUsers();if(id==="inventory")renderInventory()}
 function renderProducts(){let q=(document.getElementById("searchMenu").value||"").toLowerCase();const cats=getMenuCats(); if(!cats.includes(category)) category="Semua"; document.getElementById("categories").innerHTML=cats.map(c=>`<button class="${category===c?'active':''}" onclick="category='${c.replace(/'/g,"\\'")}';renderProducts()">${c}</button>`).join("");document.getElementById("products").innerHTML=products.filter(p=>!p.archived&&(category==="Semua"||(p.category||'Lainnya')===category)&&p.name.toLowerCase().includes(q)).map(p=>{let qty=cart[p.id]||0,disabled=false;return `<div class="product">${p.imageUrl?`<img src="${p.imageUrl}" alt="${p.name}" style="width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:12px;margin-bottom:8px;background:#f5eadb">`:`<div class="emoji">🥤</div>`}<b>${p.name}</b><div class="muted" style="font-size:10px;margin-bottom:2px">${p.category||'Lainnya'}</div><div class="price">${fmt(p.price)}</div><div class="product-qty">${qty?`<button onclick="changeQty(${p.id},-1)">−</button><b>${qty}</b><button ${disabled?'disabled':''} onclick="changeQty(${p.id},1)">＋</button>`:`<button style="width:100%;font-size:13px" ${disabled?'disabled':''} onclick="add(${p.id})">${disabled?'Stok habis':'＋ Tambah'}</button>`}</div></div>`}).join("");updateCartFab()}
