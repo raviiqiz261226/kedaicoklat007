@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kedai-coklat-007-v10';
+const CACHE_NAME = 'kedai-coklat-007-v11';
 const ASSETS = [
   './',
   './index.html',
