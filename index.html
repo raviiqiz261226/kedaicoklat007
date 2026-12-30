@@ -407,6 +407,7 @@ let shiftSchedules=[];
 let shiftRequests=[];
 let shiftAuditLogs=[];
 let shiftSessions=[];
+let shiftSessionsReady=false;
 function getMenuCats(){ return ["Semua", ...Array.from(new Set(products.filter(p=>!p.archived).map(p=>(p.category||'Lainnya').trim()||'Lainnya'))).sort((a,b)=>a.localeCompare(b,'id'))]; }
 let users=[];
 let currentUser=null,currentShift=null;
@@ -459,6 +460,7 @@ async function loadAll(){
   shiftRequests = srRes.error ? [] : (srRes.data||[]).map(mapShiftRequest);
   shiftAuditLogs = saRes.error ? [] : (saRes.data||[]).map(mapShiftAudit);
   shiftSessions = sessRes && !sessRes.error ? (sessRes.data||[]).map(mapShiftSession) : [];
+  shiftSessionsReady = !!(sessRes && !sessRes.error);
   if(ssRes.error||srRes.error||saRes.error) console.warn('Shift tables not ready', ssRes.error||srRes.error||saRes.error);
   if(sessRes && sessRes.error) console.warn('Shift sessions not ready', sessRes.error);
 }
@@ -568,7 +570,22 @@ async function saveOpeningCash(){
   let hasTodayTx=tx.some(t=>localDateKey(new Date(t.date))===localDateKey()&&(t.status||"Selesai")!=="Dibatalkan");
   if(hasTodayTx&&!previous&&!confirm("Transaksi uji coba sudah ada hari ini. Kas awal akan dicatat sebagai INPUT SUSULAN dan tidak mengubah transaksi lama. Lanjutkan?"))return;
   let entry={date:localDateKey(),amount,by:currentUser.name,at:new Date().toISOString(),backfilled:!!(hasTodayTx||previous?.backfilled),previousAmount:previous?previous.amount:null};
-  try{await upsertOpeningCashRow(entry);openingCashToday=entry;renderOpeningCash();alert("Kas awal berhasil disimpan. Nilai ini tetap terpisah dari omzet penjualan.");}catch(e){console.error(e);alert("Gagal menyimpan kas awal: "+(e.message||e));}
+  try{
+    await upsertOpeningCashRow(entry);openingCashToday=entry;renderOpeningCash();
+    let shiftOpenedMsg='';
+    if((!isAdmin() || currentMode==='owner_cover') && currentShift && isShiftTime(currentShift)){
+      const sess=getShiftSession(localDateKey(), currentShift);
+      if(!sess || sess.status!=='open'){
+        try{
+          const row={business_date:localDateKey(), shift:currentShift, status:'open', opened_at:new Date().toISOString(), opened_by:currentUser.name, opening_cash:Number(entry.amount||0), closed_at:null, closed_by:null, closing_cash:null, note:'Dibuka otomatis setelah isi kas awal'};
+          const {data:sd,error:se}=await sb.from(DB.shift_sessions).upsert(row,{onConflict:'business_date,shift'}).select().single();
+          if(!se && sd){ const s=mapShiftSession(sd); const i=shiftSessions.findIndex(x=>x.date===s.date&&x.shift===s.shift); if(i>=0) shiftSessions[i]=s; else shiftSessions.unshift(s); await addAudit('open_shift','Buka otomatis '+shiftLabel(currentShift)+' setelah isi kas awal', localDateKey()); shiftOpenedMsg=' Shift '+shiftLabel(currentShift)+' juga dibuka otomatis.'; }
+        }catch(_e){ console.warn('Auto open shift failed', _e); }
+      }
+    }
+    renderShiftSessions();
+    alert("Kas awal berhasil disimpan."+shiftOpenedMsg);
+  }catch(e){console.error(e);alert("Gagal menyimpan kas awal: "+(e.message||e));}
 }
 async function resetOpeningCashToday(){
   if(!currentUser) return;
@@ -758,7 +775,27 @@ function renderPromoAdmin(){let sel=document.getElementById("promoProduct");if(!
 async function togglePromo(i){const p=promos[i]; if(!p) return; const next=p.active===false; try{const {error}=await sb.from(DB.promos).update({active:next}).eq('id',p.id); if(error) throw error; p.active=next; renderPromoAdmin();}catch(e){console.error(e);alert('Gagal mengubah promo: '+(e.message||e));}}
 let pendingDigital=null;
 function paymentChanged(){let method=document.getElementById("payment").value,digital=method!=="Tunai";document.getElementById("cashFields").classList.toggle("hidden",digital);document.getElementById("changeRow").classList.toggle("hidden",digital);document.getElementById("digitalHint").classList.toggle("hidden",!digital);document.getElementById("digitalHintText").textContent=method==="Transfer"?"Simulasi instruksi transfer. Nomor rekening/VA tidak dibuat dan tidak dapat menerima dana.":method==="QRIS"?"Simulasi tampilan pembayaran QRIS. QR ini belum terhubung ke penyedia pembayaran.":"Simulasi pengalihan ke E-Wallet. Tidak ada aplikasi pembayaran yang dibuka.";}
-async function checkout(){if(!currentUser)return logout();await refreshOpeningCash();if(!getOpeningCash())return alert("Transaksi belum dapat dilakukan. Isi Modal Awal Kas terlebih dahulu melalui Beranda.");if(!Object.keys(cart).length)return alert("Keranjang masih kosong.");let method=document.getElementById("payment").value,amount=total(),cash=Number(document.getElementById("cash").value||0);if(method==="Tunai"&&cash<amount)return alert("Uang diterima belum mencukupi.");let id="KC-"+Date.now().toString().slice(-8),t={id,date:new Date().toISOString(),cashierUsername:currentUser.username,cashierName:currentUser.name,shift:currentShift||currentUser.shift||shiftForDate(new Date()),subtotal:subtotal(),discount:discountAmount(),promoCode:activePromo?.code||"",status:"Sedang Dilayani",items:Object.entries(cart).map(([pid,q])=>{let p=products.find(x=>x.id==pid);return {productId:p.id,name:p.name,price:p.price,unitCost:Number(p.unitCost||0),qty:q}}),total:amount,payment:method,cash:method==="Tunai"?cash:amount,change:method==="Tunai"?cash-amount:0,paymentStatus:method==="Tunai"?"PAID":"PENDING_SIMULATION",stockApplied:false};if(!validateStockForTransaction(t))return;if(method!=="Tunai"){pendingDigital=t;await showSimulation(t);return;}await finalizeTransaction(t);}
+async function checkout(){
+  if(!currentUser)return logout();
+  await refreshOpeningCash();
+  if(!getOpeningCash())return alert("Transaksi belum dapat dilakukan. Isi Modal Awal Kas terlebih dahulu melalui Beranda.");
+  if(!isSuperAdmin() && (currentUser.role==='cashier' || currentMode==='owner_cover')){
+    const sh = currentShift || currentUser.shift || 'shift1';
+    if(shiftSessionsReady){
+      const sess = getShiftSession(localDateKey(), sh);
+      if(!sess || sess.status!=='open'){
+        return alert("Transaksi ditolak. Shift belum dibuka. Isi Kas Awal terlebih dahulu (shift akan dibuka otomatis setelah kas awal tersimpan).");
+      }
+    }
+  }
+  if(!Object.keys(cart).length)return alert("Keranjang masih kosong.");
+  let method=document.getElementById("payment").value,amount=total(),cash=Number(document.getElementById("cash").value||0);
+  if(method==="Tunai"&&cash<amount)return alert("Uang diterima belum mencukupi.");
+  let id="KC-"+Date.now().toString().slice(-8),t={id,date:new Date().toISOString(),cashierUsername:currentUser.username,cashierName:currentUser.name,shift:currentShift||currentUser.shift||shiftForDate(new Date()),subtotal:subtotal(),discount:discountAmount(),promoCode:activePromo?.code||"",status:"Sedang Dilayani",items:Object.entries(cart).map(([pid,q])=>{let p=products.find(x=>x.id==pid);return {productId:p.id,name:p.name,price:p.price,unitCost:Number(p.unitCost||0),qty:q}}),total:amount,payment:method,cash:method==="Tunai"?cash:amount,change:method==="Tunai"?cash-amount:0,paymentStatus:method==="Tunai"?"PAID":"PENDING_SIMULATION",stockApplied:false};
+  if(!validateStockForTransaction(t))return;
+  if(method!=="Tunai"){pendingDigital=t;await showSimulation(t);return;}
+  await finalizeTransaction(t);
+}
 function ingredientUsagePerPortion(ingredient,item){
  let configured=Number(ingredient.recipe?.[item.productId]||0);
  if(configured>0)return configured;
