@@ -756,6 +756,8 @@ function expenseFundingForPeriod(list){
  Object.entries(byDay).forEach(([day,items])=>{items.sort((a,b)=>new Date(a.date)-new Date(b.date));let opening=getOpeningCashForDate(day),openingAvailable=opening?Number(opening.amount||0):0;items.forEach(e=>{let amount=Number(e.amount||0),fromOpening=Math.min(amount,openingAvailable);openingAvailable-=fromOpening;e.fromOpeningCash=fromOpening;e.fromRevenue=amount-fromOpening;e.openingSourceKnown=!!opening;});});
 }
 function renderReports(){
+ const profitPanel=document.getElementById('profitPanel'); const isOwnerFull=currentUser && isAdmin() && currentMode!=='owner_cover';
+ if(profitPanel) profitPanel.style.display = isOwnerFull ? '' : 'none';
  let years=[...new Set([...tx.map(t=>new Date(t.date).getFullYear()),...expenses.map(e=>new Date(e.date).getFullYear()),new Date().getFullYear()])].sort((a,b)=>b-a),yearSelect=document.getElementById("reportYear"),selectedYear=yearSelect.value;if(yearSelect.options.length!==years.length+1){yearSelect.innerHTML='<option value="">Semua tahun</option>'+years.map(y=>`<option value="${y}">${y}</option>`).join("");yearSelect.value=selectedYear;}
  let own=visibleTransactions().filter(t=>(t.status||"Selesai")==="Selesai"&&reportPeriodMatch(t.date)).slice().sort((a,b)=>new Date(b.date)-new Date(a.date)),sum=own.reduce((s,t)=>s+Number(t.total||0),0);
  document.getElementById("reportRevenue").textContent=fmt(sum);document.getElementById("reportCount").textContent=own.length;
