@@ -379,6 +379,26 @@ main{padding-bottom:110px}
     <button class="soft" style="width:100%" onclick="go('history')">Lihat Riwayat Transaksi</button>
   </div>
 </section>
+
+<div id="closeShiftModal" class="stock-modal hidden" onclick="if(event.target===this)closeCloseShiftModal()">
+  <div class="stock-modal-card" style="max-width:520px">
+    <h3 id="closeShiftTitle">Tutup Shift</h3>
+    <div class="muted" id="closeShiftSubtitle" style="margin-bottom:12px"></div>
+    <div class="form-grid" style="grid-template-columns:1fr 1fr;gap:10px">
+      <div class="field"><label>Modal Awal Kas</label><input id="closeShiftOpening" type="text" readonly style="background:#f8f4ee;font-weight:700"></div>
+      <div class="field"><label>Omzet Shift</label><input id="closeShiftOmzet" type="text" readonly style="background:#f8f4ee;font-weight:700"></div>
+      <div class="field"><label>Pengeluaran Shift</label><input id="closeShiftExpense" type="text" readonly style="background:#f8f4ee;font-weight:700"></div>
+      <div class="field"><label>Total Kas Akhir (Otomatis)</label><input id="closeShiftExpected" type="text" readonly style="background:#eef7f1;font-weight:800;color:#1f6a45"></div>
+    </div>
+    <div class="field" style="margin-top:12px"><label for="closeShiftActual">Kas Akhir (Uang Fisik Dihitung)</label><input id="closeShiftActual" type="number" min="0" inputmode="numeric" placeholder="Masukkan jumlah uang fisik di laci"></div>
+    <small class="muted">Bisa diubah jika hasil hitung uang fisik berbeda dari perhitungan otomatis.</small>
+    <div class="field" style="margin-top:10px"><label for="closeShiftNote">Catatan (opsional)</label><input id="closeShiftNote" placeholder="Contoh: selisih uang, keterangan lain"></div>
+    <div class="form-actions" style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end">
+      <button class="soft" onclick="closeCloseShiftModal()">Batal</button>
+      <button class="primary" onclick="submitCloseShift()">Simpan & Tutup Shift</button>
+    </div>
+  </div>
+</div>
 </main>
 <nav class="nav" id="mainNav"></nav>
 </div><!-- appShell -->
@@ -695,12 +715,13 @@ function calcExpectedClosingCash(date, shift){
   const expenseTotal = expenses.filter(e=>{
     if(localDateKey(new Date(e.date))!==date) return false;
     const d=new Date(e.date); const mins=d.getHours()*60+d.getMinutes();
-    // if expense has no meaningful time (00:00) include it for the shift that is being closed? include when within range or when time is midnight and shift1
     if(mins===0 && (d.getHours()===0 && d.getMinutes()===0)) return shift==='shift1'; // fallback
     return mins>=range.start && mins<=range.end;
   }).reduce((s,e)=>s+Number(e.amount||0),0);
   return {opening, omzet, expenseTotal, expected: opening + omzet - expenseTotal};
 }
+let pendingCloseShift=null;
+function closeCloseShiftModal(){ pendingCloseShift=null; const m=document.getElementById('closeShiftModal'); if(m) m.classList.add('hidden'); }
 async function closeShiftSession(shift){
   if(!currentUser) return;
   if(!isSuperAdmin() && !isShiftTime(shift)) return alert('Tombol tutup shift hanya aktif pada jam '+shiftLabel(shift)+'.');
@@ -708,18 +729,34 @@ async function closeShiftSession(shift){
   const existing=getShiftSession(date,shift);
   if(!existing || existing.status!=='open') return alert('Shift ini belum dibuka.');
   const calc=calcExpectedClosingCash(date, shift);
-  const info = 'Perhitungan otomatis:\nKas awal: '+fmt(calc.opening)+'\n+ Omzet '+shiftLabel(shift)+': '+fmt(calc.omzet)+'\n- Pengeluaran shift: '+fmt(calc.expenseTotal)+'\n= Kas akhir seharusnya: '+fmt(calc.expected)+'\n\nSilakan cek uang fisik. Anda bisa ubah nominal jika berbeda.';
-  const cashStr=prompt(info+'\n\nMasukkan jumlah uang fisik di laci saat tutup (kas akhir):', String(calc.expected));
-  if(cashStr===null) return;
-  const closingCash = cashStr===''? null : Number(cashStr);
+  pendingCloseShift={shift,date,sessionId:existing.id,calc};
+  document.getElementById('closeShiftTitle').textContent='Tutup '+shiftLabel(shift);
+  document.getElementById('closeShiftSubtitle').textContent='Periksa uang fisik di laci. Kas akhir otomatis dihitung dari kas awal + omzet - pengeluaran shift.';
+  document.getElementById('closeShiftOpening').value=fmt(calc.opening);
+  document.getElementById('closeShiftOmzet').value=fmt(calc.omzet);
+  document.getElementById('closeShiftExpense').value=fmt(calc.expenseTotal);
+  document.getElementById('closeShiftExpected').value=fmt(calc.expected);
+  const actual=document.getElementById('closeShiftActual'); actual.value=String(calc.expected);
+  document.getElementById('closeShiftNote').value='';
+  document.getElementById('closeShiftModal').classList.remove('hidden');
+  setTimeout(()=>actual.focus(),50);
+}
+async function submitCloseShift(){
+  if(!pendingCloseShift) return;
+  const {shift,date,sessionId,calc}=pendingCloseShift;
+  const actualEl=document.getElementById('closeShiftActual');
+  const raw=actualEl.value;
+  const closingCash = raw==='' ? null : Number(raw);
   if(closingCash!==null && (!Number.isFinite(closingCash)||closingCash<0)) return alert('Nominal kas akhir tidak valid.');
-  const note=prompt('Catatan penutupan shift (opsional, mis. selisih uang):','')||'';
+  const note=document.getElementById('closeShiftNote').value.trim();
   try{
-    const {data,error}=await sb.from(DB.shift_sessions).update({status:'closed',closed_at:new Date().toISOString(),closed_by:currentUser.name,closing_cash:closingCash,note}).eq('id',existing.id).select().single();
+    const {data,error}=await sb.from(DB.shift_sessions).update({status:'closed',closed_at:new Date().toISOString(),closed_by:currentUser.name,closing_cash:closingCash,note}).eq('id',sessionId).select().single();
     if(error) throw error;
     const s=mapShiftSession(data); const i=shiftSessions.findIndex(x=>x.id===s.id); if(i>=0) shiftSessions[i]=s;
-    await addAudit('close_shift', 'Tutup '+shiftLabel(shift)+' tanggal '+date+' kas akhir '+(closingCash??'-')+' (otomatis '+calc.expected+')', date);
-    renderShiftSessions(); alert(shiftLabel(shift)+' berhasil ditutup. Kas akhir: '+fmt(closingCash||0));
+    await addAudit('close_shift', 'Tutup '+shiftLabel(shift)+' tanggal '+date+' kas akhir '+(closingCash??'-')+' (otomatis '+calc.expected+')'+(note?(' catatan: '+note):''), date);
+    closeCloseShiftModal();
+    renderShiftSessions();
+    alert(shiftLabel(shift)+' berhasil ditutup. Kas akhir: '+fmt(closingCash||0));
   }catch(e){ console.error(e); alert('Gagal menutup shift: '+(e.message||e)); }
 }
 
