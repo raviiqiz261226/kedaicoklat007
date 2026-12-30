@@ -712,11 +712,17 @@ function calcExpectedClosingCash(date, shift){
     return ts===shift;
   }).reduce((s,t)=>s+Number(t.total||0),0);
   const range=shiftRange(shift);
-  const expenseTotal = expenses.filter(e=>{
-    if(localDateKey(new Date(e.date))!==date) return false;
+  const dayExpenses = expenses.filter(e=>localDateKey(new Date(e.date))===date);
+  const s1Open = !!getShiftSession(date,'shift1');
+  const s2Open = !!getShiftSession(date,'shift2');
+  const bothShifts = s1Open && s2Open;
+  const expenseTotal = dayExpenses.filter(e=>{
+    if(!bothShifts) return true; // single-shift day: count all daily expenses
     const d=new Date(e.date); const mins=d.getHours()*60+d.getMinutes();
-    if(mins===0 && (d.getHours()===0 && d.getMinutes()===0)) return shift==='shift1'; // fallback
-    return mins>=range.start && mins<=range.end;
+    const hasTime = !(d.getHours()===0 && d.getMinutes()===0 && d.getSeconds()===0);
+    if(!hasTime) return shift==='shift1';
+    if(shift==='shift1') return mins < 14*60;
+    return mins >= 14*60;
   }).reduce((s,e)=>s+Number(e.amount||0),0);
   return {opening, omzet, expenseTotal, expected: opening + omzet - expenseTotal};
 }
