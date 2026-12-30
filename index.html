@@ -1049,13 +1049,14 @@ function updateDashboardInsights(){
 
 async function initApp(){
   const hint=document.querySelector('.login-hint');
-  if(hint) hint.textContent='Memuat data dari database...';
+  const addr='Jln. Ngawi-Solo, Sambirejo, Mantingan, Kec. Mantingan, Kab. Ngawi, 63261';
+  if(hint) hint.textContent=addr + ' ? Memuat data...';
   try{
     await loadAll();
-    if(hint) hint.textContent='Sistem Penjualan • Mode POS • Terhubung ke Supabase';
+    if(hint) hint.textContent=addr;
   }catch(e){
     console.error(e);
-    if(hint) hint.textContent='Gagal memuat database. Periksa koneksi / konfigurasi Supabase.';
+    if(hint) hint.textContent=addr + ' ? Gagal memuat database.';
     alert('Gagal memuat data awal: '+(e.message||e));
   }
 }
