@@ -250,9 +250,16 @@ main{padding-bottom:110px}
 <section id="dashboard">
 <div class="greet"><h2>Selamat datang 👋</h2><p>Ringkasan aktivitas kedai hari ini.</p></div>
 <div class="panel" id="openingCashPanel"><div class="panelhead"><h3>Modal Awal Kas</h3><span class="pill" id="openingCashStatus">Belum diisi</span></div><p class="muted" id="openingCashHelp">Masukkan saldo uang tunai yang tersedia di laci kas. Kas awal bukan omzet penjualan.</p><div class="opening-cash-controls" id="openingCashControls"><input id="openingCashAmount" type="number" min="0" inputmode="numeric" placeholder="Jumlah uang awal (Rp)"><button class="primary" onclick="saveOpeningCash()">Simpan Modal Awal</button></div><div class="muted" id="openingCashMeta"></div></div>
-<div class="stats"><div class="stat"><small>Omzet Hari Ini</small><b id="todayRevenue">Rp0</b><em>● Penjualan</em></div><div class="stat"><small>Transaksi</small><b id="todayCount">0</b><em>● Pesanan</em></div><div class="stat"><small>Produk Terjual</small><b id="todayUnits">0</b><em>● Item</em></div><div class="stat"><small>Rata-rata Pesanan</small><b id="avgOrder">Rp0</b><em>● Per transaksi</em></div></div><div class="insight-grid" id="dashboardInsights"><div class="insight-card"><small>Perbandingan omzet</small><b id="revenueCompare">—</b><span id="revenueCompareNote">Dibandingkan hari sebelumnya</span></div><div class="insight-card"><small>Estimasi laba kotor hari ini</small><b id="grossToday">Rp0</b><span>Omzet dikurangi HPP tercatat</span></div><div class="insight-card"><small>Stok perlu perhatian</small><b id="lowStockCount">0 bahan</b><span id="lowStockNote">Bahan di bawah batas minimum</span></div></div><div class="panel"><div class="panelhead"><h3>Perhatian Stok</h3><span class="pill">Pantauan Owner</span></div><div id="dashboardLowStock" class="low-stock-list"></div></div><div class="panel"><div class="panelhead"><h3>Rincian Pembayaran</h3><span class="muted" id="shiftInfo">Semua shift</span></div><div class="payment-summary" id="paymentSummary"></div></div>
-<div class="panel"><div class="panelhead"><h3>Aktivitas Penjualan</h3><span class="pill" id="chartPeriodLabel">Hari ini</span></div><div id="dashboardChart" class="chart-bars"></div><div class="row muted chart-foot"><span id="chartMetric">Omzet per jam</span><b id="bestSeller">Terlaris: —</b></div></div>
-<div class="panel"><div class="panelhead"><h3>Detail Menu Terjual</h3><select id="salesPeriod" style="width:auto;max-width:145px;padding:7px" onchange="menuSalesPage=1;dashboard()"><option value="today">Hari ini</option><option value="week">7 hari terakhir</option><option value="month">Bulan ini</option><option value="all">Semua waktu</option></select></div><div id="menuSalesDetail" class="detail-table-wrap"></div><div class="pagination" id="menuSalesPagination"></div></div>
+<div class="panel" id="shiftSessionPanel"><div class="panelhead"><h3>Sesi Shift Kasir</h3><span class="pill" id="shiftSessionStatus">-</span></div>
+  <p class="muted" id="shiftSessionHelp">Buka/tutup shift agar transaksi tercatat rapi per shift.</p>
+  <div class="form-grid" style="margin-top:10px">
+    <div class="field"><label>Shift 1 (08.00-16.00)</label><div class="action-group" style="justify-content:flex-start"><button class="btn-icon edit" onclick="openShiftSession('shift1')">Buka Shift 1</button><button class="btn-icon danger" onclick="closeShiftSession('shift1')">Tutup Shift 1</button></div><div class="muted" id="shift1SessionInfo" style="margin-top:6px"></div></div>
+    <div class="field"><label>Shift 2 (14.00-21.00)</label><div class="action-group" style="justify-content:flex-start"><button class="btn-icon edit" onclick="openShiftSession('shift2')">Buka Shift 2</button><button class="btn-icon danger" onclick="closeShiftSession('shift2')">Tutup Shift 2</button></div><div class="muted" id="shift2SessionInfo" style="margin-top:6px"></div></div>
+  </div>
+</div>
+<div class="stats"><div class="stat"><small>Omzet Hari Ini</small><b id="todayRevenue">Rp0</b><em>● Penjualan</em></div><div class="stat"><small>Transaksi</small><b id="todayCount">0</b><em>● Pesanan</em></div><div class="stat"><small>Produk Terjual</small><b id="todayUnits">0</b><em>● Item</em></div><div class="stat"><small>Rata-rata Pesanan</small><b id="avgOrder">Rp0</b><em>● Per transaksi</em></div></div><div class="insight-grid" id="dashboardInsights"><div class="insight-card"><small>Perbandingan omzet</small><b id="revenueCompare">—</b><span id="revenueCompareNote">Dibandingkan hari sebelumnya</span></div><div class="insight-card"><small>Estimasi laba kotor hari ini</small><b id="grossToday">Rp0</b><span>Omzet dikurangi HPP tercatat</span></div><div class="insight-card"><small>Stok perlu perhatian</small><b id="lowStockCount">0 bahan</b><span id="lowStockNote">Bahan di bawah batas minimum</span></div></div><div class="panel"><div class="panelhead"><h3>Perhatian Stok</h3><span class="pill">Pantauan Owner</span></div><div id="dashboardLowStock" class="low-stock-list"></div></div><div class="panel"><div class="panelhead"><h3>Rincian Pembayaran</h3><div style="display:flex;gap:8px;align-items:center"><select id="paymentShiftFilter" style="width:auto;max-width:180px;padding:7px" onchange="dashboard()"><option value="auto">Sesuai shift saat ini</option><option value="daily">Harian (gabungan)</option><option value="shift1">Shift 1</option><option value="shift2">Shift 2</option></select></div></div><div class="muted" id="shiftInfo" style="margin-bottom:8px">Semua shift</div><div class="payment-summary" id="paymentSummary"></div></div>
+<div class="panel"><div class="panelhead"><h3>Aktivitas Penjualan</h3><span class="pill" id="chartPeriodLabel">Top 5 Menu</span></div><div id="topMenuList"></div></div>
+<div class="panel"><div class="panelhead"><h3>Detail Menu Terjual</h3><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="salesPeriod" style="width:auto;max-width:145px;padding:7px" onchange="menuSalesPage=1;dashboard()"><option value="today">Hari ini</option><option value="week">7 hari terakhir</option><option value="month">Bulan ini</option><option value="all">Semua waktu</option></select><select id="salesShiftFilter" style="width:auto;max-width:145px;padding:7px" onchange="menuSalesPage=1;dashboard()"><option value="auto">Sesuai shift</option><option value="daily">Gabungan</option><option value="shift1">Shift 1</option><option value="shift2">Shift 2</option></select></div></div><div id="menuSalesDetail" class="detail-table-wrap"></div><div class="pagination" id="menuSalesPagination"></div></div>
 <div class="panel quick-action"><div><h3>Akses Cepat</h3><span class="muted">Mulai operasional</span></div><button class="primary" onclick="go('cashier')">＋ Transaksi Baru</button></div>
 </section>
 <section id="cashier" class="hidden">
@@ -380,7 +387,7 @@ main{padding-bottom:110px}
 const SUPABASE_URL = window.SUPABASE_URL || "";
 const SUPABASE_ANON_KEY = window.SUPABASE_ANON_KEY || "";
 const sb = (window.supabase && SUPABASE_URL && SUPABASE_ANON_KEY) ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
-const DB = { products:'products', ingredients:'ingredients', users:'users', promos:'promos', transactions:'transactions', transaction_items:'transaction_items', expenses:'expenses', stock_log:'stock_log', opening_cash:'opening_cash', shift_schedules:'shift_schedules', shift_requests:'shift_requests', shift_audit_logs:'shift_audit_logs' };
+const DB = { products:'products', ingredients:'ingredients', users:'users', promos:'promos', transactions:'transactions', transaction_items:'transaction_items', expenses:'expenses', stock_log:'stock_log', opening_cash:'opening_cash', shift_schedules:'shift_schedules', shift_requests:'shift_requests', shift_audit_logs:'shift_audit_logs', shift_sessions:'shift_sessions' };
 function dbErr(err, fallback){ if(err){ console.error(err); alert('Gagal terhubung ke database: '+(err.message||err)); } return fallback; }
 async function dbSelect(table, queryBuilder){ if(!sb) return []; let q = sb.from(table).select('*'); if(queryBuilder) q = queryBuilder(q); const {data,error}=await q; if(error) return dbErr(error, []); return data||[]; }
 async function dbInsert(table, rows){ const {data,error}=await sb.from(table).insert(rows).select(); if(error){ dbErr(error); throw error; } return data; }
@@ -398,6 +405,7 @@ let ingredients=[];
 let shiftSchedules=[];
 let shiftRequests=[];
 let shiftAuditLogs=[];
+let shiftSessions=[];
 function getMenuCats(){ return ["Semua", ...Array.from(new Set(products.filter(p=>!p.archived).map(p=>(p.category||'Lainnya').trim()||'Lainnya'))).sort((a,b)=>a.localeCompare(b,'id'))]; }
 let users=[];
 let currentUser=null,currentShift=null;
@@ -413,9 +421,11 @@ function mapShiftSchedule(r){ return {id:r.id, date:r.schedule_date, shift:r.shi
 function mapShiftRequest(r){ return {id:r.id, date:r.request_date, type:r.type, requesterUsername:r.requester_username, requesterName:r.requester_name, requesterShift:r.requester_shift||'', targetUsername:r.target_username||'', targetName:r.target_name||'', targetShift:r.target_shift||'', replacementUsername:r.replacement_username||'', replacementName:r.replacement_name||'', reason:r.reason||'', status:r.status||'pending', approvedBy:r.approved_by||'', approvedAt:r.approved_at||null, createdBy:r.created_by||'', createdAt:r.created_at}; }
 function mapShiftAudit(r){ return {id:r.id, createdAt:r.created_at, actorName:r.actor_name||'', action:r.action||'', detail:r.detail||'', relatedDate:r.related_date||null}; }
 
+function mapShiftSession(r){ return {id:r.id, date:r.business_date, shift:r.shift, status:r.status||'open', openedAt:r.opened_at, openedBy:r.opened_by||'', openingCash:Number(r.opening_cash||0), closedAt:r.closed_at, closedBy:r.closed_by||'', closingCash:r.closing_cash==null?null:Number(r.closing_cash), note:r.note||''}; }
+
 async function loadAll(){
   if(!sb){ alert('Konfigurasi Supabase belum diisi. Periksa config.js'); return; }
-  const [pRes,iRes,uRes,prRes,eRes,sRes,tRes,tiRes,ocRes,ssRes,srRes,saRes] = await Promise.all([
+  const [pRes,iRes,uRes,prRes,eRes,sRes,tRes,tiRes,ocRes,ssRes,srRes,saRes,sessRes] = await Promise.all([
     sb.from(DB.products).select('*').order('id'),
     sb.from(DB.ingredients).select('*').order('id'),
     sb.from(DB.users).select('*').order('id'),
@@ -427,7 +437,8 @@ async function loadAll(){
     sb.from(DB.opening_cash).select('*'),
     sb.from(DB.shift_schedules).select('*').order('schedule_date',{ascending:true}).order('shift',{ascending:true}),
     sb.from(DB.shift_requests).select('*').order('created_at',{ascending:false}).limit(200),
-    sb.from(DB.shift_audit_logs).select('*').order('created_at',{ascending:false}).limit(200)
+    sb.from(DB.shift_audit_logs).select('*').order('created_at',{ascending:false}).limit(200),
+    sb.from(DB.shift_sessions).select('*').order('business_date',{ascending:false}).limit(120)
   ]);
   const err = [pRes,iRes,uRes,prRes,eRes,sRes,tRes,tiRes,ocRes].find(r=>r.error)?.error;
   if(err){ console.error(err); alert('Gagal memuat data dari Supabase: '+err.message+'\\n\\nPastikan query tabel sudah dijalankan di Supabase SQL Editor.'); }
@@ -446,7 +457,9 @@ async function loadAll(){
   shiftSchedules = ssRes.error ? [] : (ssRes.data||[]).map(mapShiftSchedule);
   shiftRequests = srRes.error ? [] : (srRes.data||[]).map(mapShiftRequest);
   shiftAuditLogs = saRes.error ? [] : (saRes.data||[]).map(mapShiftAudit);
+  shiftSessions = sessRes && !sessRes.error ? (sessRes.data||[]).map(mapShiftSession) : [];
   if(ssRes.error||srRes.error||saRes.error) console.warn('Shift tables not ready', ssRes.error||srRes.error||saRes.error);
+  if(sessRes && sessRes.error) console.warn('Shift sessions not ready', sessRes.error);
 }
 
 async function saveProductRow(p){
@@ -494,6 +507,58 @@ function getOpeningCash(){ return openingCashToday && openingCashToday.date===lo
 function getOpeningCashForDate(day){ return openingCashCache[day] || null; }
 function renderOpeningCash(){let panel=document.getElementById("openingCashPanel");if(!panel)return;let entry=getOpeningCash(),controls=document.getElementById("openingCashControls"),status=document.getElementById("openingCashStatus"),help=document.getElementById("openingCashHelp"),meta=document.getElementById("openingCashMeta");let hasTodayTx=tx.some(t=>localDateKey(new Date(t.date))===localDateKey()&&(t.status||"Selesai")!=="Dibatalkan");if(entry){status.textContent="Sudah dicatat";status.style.background="#e4f2e9";status.style.color="#26764c";help.textContent="Kas awal dapat diperbarui kapan saja. Nilainya dicatat terpisah dari omzet penjualan.";}else{status.textContent="Belum diisi";status.style.background="#fff0df";status.style.color="#9b571f";help.textContent=hasTodayTx?"Ada transaksi uji coba hari ini. Anda tetap dapat memasukkan kas awal sekarang; tandai sebagai input susulan untuk menjaga kejelasan laporan.":"Masukkan uang tunai yang tersedia di laci kas pada awal operasional hari ini.";}controls.innerHTML=`<input id="openingCashAmount" type="number" min="0" inputmode="numeric" value="${entry?Number(entry.amount):''}" placeholder="Jumlah kas awal (Rp)"><button class="primary" onclick="saveOpeningCash()">${entry?"Perbarui Kas Awal":"Simpan Kas Awal"}</button>`;meta.textContent=entry?`Terakhir dicatat oleh ${entry.by||"Petugas"} - ${new Date(entry.at).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"})}${entry.backfilled?" - Input susulan setelah transaksi uji coba":""}`:(hasTodayTx?"Catatan: input ini dibuat setelah transaksi hari ini, bukan saldo pembukaan historis yang terverifikasi.":"Kas awal bukan omzet dan tidak menambah penjualan.");}
 async function saveOpeningCash(){if(!currentUser)return;if(!isAdmin())return alert("Hanya Owner yang dapat mencatat atau mengubah kas awal.");let field=document.getElementById("openingCashAmount"),amount=Number(field?.value);if(!field||field.value.trim()===""||!Number.isFinite(amount)||amount<0)return alert("Masukkan jumlah kas awal yang valid (nol atau lebih).");let previous=getOpeningCash(),hasTodayTx=tx.some(t=>localDateKey(new Date(t.date))===localDateKey()&&(t.status||"Selesai")!=="Dibatalkan");if(hasTodayTx&&!previous&&!confirm("Transaksi uji coba sudah ada hari ini. Kas awal akan dicatat sebagai INPUT SUSULAN dan tidak mengubah transaksi lama. Lanjutkan?"))return;let entry={date:localDateKey(),amount,by:currentUser.name,at:new Date().toISOString(),backfilled:!!(hasTodayTx||previous?.backfilled),previousAmount:previous?previous.amount:null};try{await upsertOpeningCashRow(entry);openingCashToday=entry;renderOpeningCash();alert("Kas awal berhasil disimpan. Nilai ini tetap terpisah dari omzet penjualan.");}catch(e){console.error(e);alert("Gagal menyimpan kas awal: "+(e.message||e));}}
+
+function getShiftSession(date, shift){ return shiftSessions.find(s=>s.date===date && s.shift===shift) || null; }
+function renderShiftSessions(){
+  const today=localDateKey();
+  const s1=getShiftSession(today,'shift1');
+  const s2=getShiftSession(today,'shift2');
+  const set=(id,s)=>{
+    const el=document.getElementById(id); if(!el) return;
+    if(!s){ el.textContent='Belum dibuka.'; return; }
+    if(s.status==='open') el.textContent='Dibuka '+new Date(s.openedAt).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})+' oleh '+(s.openedBy||'-')+' ? Modal '+fmt(s.openingCash||0);
+    else el.textContent='Ditutup '+(s.closedAt?new Date(s.closedAt).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'')+' oleh '+(s.closedBy||'-')+' ? Modal '+fmt(s.openingCash||0)+(s.closingCash!=null?' ? Kas akhir '+fmt(s.closingCash):'');
+  };
+  set('shift1SessionInfo',s1); set('shift2SessionInfo',s2);
+  const st=document.getElementById('shiftSessionStatus');
+  if(st){ const openCount=[s1,s2].filter(x=>x&&x.status==='open').length; st.textContent=openCount?('Ada '+openCount+' shift aktif'):'Belum ada shift aktif'; st.style.background=openCount?'#e4f2e9':'#fff0df'; st.style.color=openCount?'#26764c':'#9b571f'; }
+}
+async function openShiftSession(shift){
+  if(!currentUser) return;
+  const date=localDateKey();
+  const existing=getShiftSession(date,shift);
+  if(existing && existing.status==='open') return alert('Shift ini sudah dibuka.');
+  const amountStr=prompt('Masukkan modal awal kas untuk '+shiftLabel(shift)+':', existing?String(existing.openingCash||0):'0');
+  if(amountStr===null) return;
+  const amount=Number(amountStr); if(!Number.isFinite(amount)||amount<0) return alert('Nominal tidak valid.');
+  const row={business_date:date, shift, status:'open', opened_at:new Date().toISOString(), opened_by:currentUser.name, opening_cash:amount, closed_at:null, closed_by:null, closing_cash:null, note: existing?('Dibuka ulang oleh '+currentUser.name):null};
+  try{
+    const {data,error}=await sb.from(DB.shift_sessions).upsert(row,{onConflict:'business_date,shift'}).select().single();
+    if(error) throw error;
+    const s=mapShiftSession(data); const i=shiftSessions.findIndex(x=>x.date===s.date&&x.shift===s.shift); if(i>=0) shiftSessions[i]=s; else shiftSessions.unshift(s);
+    await addAudit('open_shift', 'Buka '+shiftLabel(shift)+' tanggal '+date+' modal '+amount, date);
+    renderShiftSessions(); alert(shiftLabel(shift)+' berhasil dibuka.');
+  }catch(e){ console.error(e); alert('Gagal membuka shift: '+(e.message||e)+'\n\nPastikan tabel shift_sessions sudah dibuat di Supabase.'); }
+}
+async function closeShiftSession(shift){
+  if(!currentUser) return;
+  const date=localDateKey();
+  const existing=getShiftSession(date,shift);
+  if(!existing || existing.status!=='open') return alert('Shift ini belum dibuka.');
+  const cashStr=prompt('Masukkan kas akhir (opsional) untuk '+shiftLabel(shift)+':','');
+  if(cashStr===null) return;
+  const closingCash = cashStr===''? null : Number(cashStr);
+  if(closingCash!==null && (!Number.isFinite(closingCash)||closingCash<0)) return alert('Nominal kas akhir tidak valid.');
+  const note=prompt('Catatan penutupan shift (opsional):','')||'';
+  try{
+    const {data,error}=await sb.from(DB.shift_sessions).update({status:'closed',closed_at:new Date().toISOString(),closed_by:currentUser.name,closing_cash:closingCash,note}).eq('id',existing.id).select().single();
+    if(error) throw error;
+    const s=mapShiftSession(data); const i=shiftSessions.findIndex(x=>x.id===s.id); if(i>=0) shiftSessions[i]=s;
+    await addAudit('close_shift', 'Tutup '+shiftLabel(shift)+' tanggal '+date+(closingCash!=null?(' kas akhir '+closingCash):''), date);
+    renderShiftSessions(); alert(shiftLabel(shift)+' berhasil ditutup.');
+  }catch(e){ console.error(e); alert('Gagal menutup shift: '+(e.message||e)); }
+}
+
 async function login(){let u=document.getElementById("loginUsername").value.trim(),pw=document.getElementById("loginPassword").value,found=users.find(x=>x.username===u&&x.password===pw&&x.active!==false);if(!found){document.getElementById("loginError").textContent="Username atau password salah, atau akun tidak aktif.";return}currentUser=found;currentMode='owner';if(found.role==="admin"){ const ownerMode=document.getElementById('loginOwnerMode')?.value||'owner'; if(ownerMode==='owner_cover'){ currentMode='owner_cover'; currentShift=document.getElementById('loginShift').value||'shift1'; const reason=prompt('Alasan Owner masuk sebagai pengganti kasir:','Menggantikan kasir cuti/sakit/izin')||'Menggantikan kasir'; await addAudit('owner_cover_login', `${found.name} login sebagai pengganti kasir (${shiftLabel(currentShift)}). Alasan: ${reason}`, localDateKey()); } else { currentShift=null; } } else { const today=localDateKey(); const sch=getScheduleForCashier(today, found.username); const picked=document.getElementById("loginShift").value; if(sch){ currentShift=sch.shift; if(picked!==sch.shift){ const ok=confirm(`Jadwal hari ini Anda adalah ${shiftLabel(sch.shift)}.
 Anda memilih ${shiftLabel(picked)}.
 
@@ -938,11 +1003,38 @@ async function addStaff(){if(!requireAdmin())return;let name=document.getElement
 async function toggleStaff(i){if(!requireAdmin())return;const u=users[i]; if(!u) return; const prev=u.active!==false; u.active=!prev; try{await saveUserRow(u);}catch(e){u.active=prev; alert('Gagal mengubah status: '+(e.message||e));} renderUsers();}
 async function toggleStaffShift(i){if(!requireAdmin())return;const u=users[i]; if(!u||u.role==="admin")return; const prev=u.shift; u.shift=u.shift==="shift2"?"shift1":"shift2"; try{await saveUserRow(u); renderUsers(); alert("Shift petugas diperbarui menjadi "+(u.shift==="shift2"?"Shift 2 (14.00-21.00)":"Shift 1 (08.00-16.00)")); }catch(e){u.shift=prev; alert('Gagal mengubah shift: '+(e.message||e));}}
 function exportCSV(){if(!requireAdmin())return;let csv="ID,Tanggal,Kasir,Total,Metode\\n"+tx.filter(t=>(t.status||"Selesai")==="Selesai").map(t=>[t.id,new Date(t.date).toLocaleString("id-ID"),t.cashierName||"",t.total,t.payment].join(",")).join("\\n"),a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="laporan-kedai-coklat-007.csv";a.click();URL.revokeObjectURL(a.href)}
+
+function shiftFromTx(t){
+  const d=new Date(t.date); const mins=d.getHours()*60+d.getMinutes();
+  if(mins>=8*60 && mins<=16*60) return 'shift1';
+  if(mins>=14*60 && mins<=21*60) return 'shift2';
+  return 'outside';
+}
+function resolveShiftFilter(selValue){
+  if(selValue==='daily' || selValue==='shift1' || selValue==='shift2') return selValue;
+  // auto
+  if(!isAdmin()) return (currentShift||currentUser?.shift||'shift1');
+  const now=new Date(); const mins=now.getHours()*60+now.getMinutes();
+  if(mins>=14*60 && mins<16*60) return 'shift2'; // overlap defaults to shift2? keep shift1 by business rule
+  if(mins>=8*60 && mins<16*60) return 'shift1';
+  if(mins>=16*60 && mins<=21*60) return 'shift2';
+  return 'daily';
+}
+function filterByShift(list, selValue){
+  const mode=resolveShiftFilter(selValue);
+  if(mode==='daily') return list;
+  return list.filter(t=>shiftFromTx(t)===mode);
+}
+
 async function dashboard(){
  await refreshOpeningCash(localDateKey());
  renderOpeningCash();
+ renderShiftSessions();
  let now=new Date(),allVisible=dashboardTransactions();
- let todayTx=allVisible.filter(t=>(t.status||"Selesai")==="Selesai"&&new Date(t.date).toDateString()===now.toDateString());
+ const payFilter=document.getElementById('paymentShiftFilter')?.value || 'auto';
+ const payMode=resolveShiftFilter(payFilter);
+ let paymentBase = allVisible.filter(t=>(t.status||"Selesai")==="Selesai" && new Date(t.date).toDateString()===now.toDateString());
+ let todayTx = filterByShift(paymentBase, payFilter);
  let rev=todayTx.reduce((s,t)=>s+Number(t.total||0),0);
  let units=todayTx.reduce((s,t)=>s+t.items.reduce((a,i)=>a+Number(i.qty||0),0),0);
  document.getElementById("todayRevenue").textContent=fmt(rev);
@@ -951,25 +1043,26 @@ async function dashboard(){
  document.getElementById("avgOrder").textContent=fmt(todayTx.length?rev/todayTx.length:0);
  let payMethods=["Tunai","Transfer","QRIS","E-Wallet"];
  document.getElementById("paymentSummary").innerHTML=payMethods.map(m=>`<div class="payment-chip"><small>${m}</small><b>${fmt(todayTx.filter(t=>t.payment===m).reduce((s,t)=>s+Number(t.total||0),0))}</b></div>`).join("");
- document.getElementById("shiftInfo").textContent=isAdmin()?"Gabungan Shift 1 + Shift 2":(currentUser.shift==="shift2"?"Shift 2 (14.00-21.00)":"Shift 1 (08.00-16.00)");
+ document.getElementById("shiftInfo").textContent = payMode==='daily' ? 'Harian (gabungan Shift 1 + Shift 2)' : (payMode==='shift2' ? 'Shift 2 (14.00-21.00)' : 'Shift 1 (08.00-16.00)');
+ // menu sales
  let period=document.getElementById("salesPeriod")?.value||"today";
- let filtered=allVisible.filter(t=>{if((t.status||"Selesai")!=="Selesai")return false;let d=new Date(t.date);if(period==="today")return d.toDateString()===now.toDateString();if(period==="week"){let from=new Date(now);from.setHours(0,0,0,0);from.setDate(from.getDate()-6);return d>=from&&d<=now;}if(period==="month")return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear();return d<=now;});
- let agg={};filtered.forEach(t=>{let dateKey=new Date(t.date).toLocaleDateString("id-ID");t.items.forEach(i=>{let key=dateKey+"|"+i.name,v=agg[key]||{date:dateKey,name:i.name,timestamp:new Date(t.date).getTime(),qty:0,revenue:0};v.qty+=Number(i.qty||0);v.revenue+=Number(i.qty||0)*Number(i.price||0);agg[key]=v;});});
- let ranked=Object.values(agg).sort((a,b)=>b.timestamp-a.timestamp||b.qty-a.qty),best=ranked.slice().sort((a,b)=>b.qty-a.qty)[0];
- document.getElementById("bestSeller").textContent="Terlaris: "+(best?`${best.name} (${best.qty})`:"—");
- let buckets=[];const mk=(label,key)=>({label,key,total:0,count:0});
- if(period==="today"){for(let h=0;h<24;h+=4)buckets.push(mk(String(h).padStart(2,"0")+"-"+String(h+3).padStart(2,"0"),h));filtered.forEach(t=>{let b=buckets[Math.floor(new Date(t.date).getHours()/4)];if(b){b.total+=Number(t.total||0);b.count++;}});document.getElementById("chartMetric").textContent="Omzet per 4 jam";}
- else if(period==="week"){for(let i=6;i>=0;i--){let d=new Date(now);d.setHours(0,0,0,0);d.setDate(d.getDate()-i);buckets.push(mk(d.toLocaleDateString("id-ID",{weekday:"short"}),d.toDateString()));}filtered.forEach(t=>{let b=buckets.find(x=>x.key===new Date(t.date).toDateString());if(b){b.total+=Number(t.total||0);b.count++;}});document.getElementById("chartMetric").textContent="Omzet per hari";}
- else if(period==="month"){let days=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();for(let i=0;i<Math.ceil(days/7);i++)buckets.push(mk("Minggu "+(i+1),i));filtered.forEach(t=>{let b=buckets[Math.floor((new Date(t.date).getDate()-1)/7)];if(b){b.total+=Number(t.total||0);b.count++;}});document.getElementById("chartMetric").textContent="Omzet per minggu";}
- else{let months=[...new Set(filtered.map(t=>{let d=new Date(t.date);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");}))].sort();months.forEach(m=>buckets.push(mk(m,m)));filtered.forEach(t=>{let d=new Date(t.date),key=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"),b=buckets.find(x=>x.key===key);if(b){b.total+=Number(t.total||0);b.count++;}});buckets.forEach(b=>{let [y,m]=b.label.split("-");b.label=new Date(Number(y),Number(m)-1,1).toLocaleDateString("id-ID",{month:"short",year:"2-digit"});});document.getElementById("chartMetric").textContent="Omzet per bulan";}
- let max=Math.max(1,...buckets.map(b=>b.total));
- document.getElementById("dashboardChart").innerHTML=buckets.length?buckets.map(b=>{let height=b.total?Math.max(3,b.total/max*76):2;return `<div class="chart-col" title="${b.label}: ${fmt(b.total)} - ${b.count} transaksi"><div class="chart-value">${b.total?fmt(b.total):"—"}</div><div class="chart-track"><div class="chart-bar" style="height:${height}px"></div></div><div class="chart-label">${b.label}</div></div>`;}).join(""):'<div class="empty">Belum ada data penjualan.</div>';
- const labels={today:"Hari ini",week:"7 hari terakhir",month:"Bulan ini",all:"Semua waktu"};document.getElementById("chartPeriodLabel").textContent=labels[period];
+ let shiftSel=document.getElementById('salesShiftFilter')?.value || 'auto';
+ let salesMode=resolveShiftFilter(shiftSel);
+ let filtered=allVisible.filter(t=>{if((t.status||"Selesai")!=="Selesai")return false;let d=new Date(t.date);if(period==="today" && d.toDateString()!==now.toDateString()) return false; if(period==="week"){let from=new Date(now);from.setHours(0,0,0,0);from.setDate(from.getDate()-6); if(!(d>=from&&d<=now)) return false;} if(period==="month" && !(d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear())) return false; if(period==="all" && d>now) return false; return true;});
+ filtered = filterByShift(filtered, shiftSel);
+ let agg={};filtered.forEach(t=>{let dateKey=new Date(t.date).toLocaleDateString("id-ID"); let sh=shiftFromTx(t); t.items.forEach(i=>{let key=period==='today'? (i.name+'|'+sh) : (dateKey+'|'+i.name+'|'+sh); let v=agg[key]||{date:dateKey,name:i.name,shift:sh,timestamp:new Date(t.date).getTime(),qty:0,revenue:0};v.qty+=Number(i.qty||0);v.revenue+=Number(i.qty||0)*Number(i.price||0);agg[key]=v;});});
+ let ranked=Object.values(agg).sort((a,b)=>b.qty-a.qty||b.revenue-a.revenue||b.timestamp-a.timestamp);
+ let best=ranked[0];
+ document.getElementById("chartPeriodLabel").textContent = "Top 5 Menu - " + (salesMode==='daily'?'Gabungan':(salesMode==='shift2'?'Shift 2':'Shift 1'));
+ const top5 = ranked.slice(0,5);
+ document.getElementById("topMenuList").innerHTML = top5.length ? '<div class="table-wrap"><table class="menu-table"><tr><th>#</th><th>Menu</th><th>Shift</th><th>Terjual</th><th>Omzet</th></tr>'+top5.map((v,i)=>'<tr><td>'+(i+1)+'</td><td><b>'+v.name+'</b></td><td>'+(v.shift==='shift2'?'Shift 2':v.shift==='shift1'?'Shift 1':'Luar Shift')+'</td><td>'+v.qty+' item</td><td>'+fmt(v.revenue)+'</td></tr>').join('')+'</table></div>' : '<div class="empty">Belum ada menu terjual pada periode ini.</div>';
+ const labels={today:"Hari ini",week:"7 hari terakhir",month:"Bulan ini",all:"Semua waktu"};
  let pages=Math.max(1,Math.ceil(ranked.length/PAGE_SIZE));menuSalesPage=Math.min(menuSalesPage,pages);let pageRows=ranked.slice((menuSalesPage-1)*PAGE_SIZE,menuSalesPage*PAGE_SIZE);
- document.getElementById("menuSalesDetail").innerHTML=pageRows.length?`<table class="detail-table"><tr><th>Tanggal</th><th>Nama Menu</th><th>Terjual</th><th>Harga</th></tr>${pageRows.map(v=>`<tr><td>${v.date}</td><td>${v.name}</td><td>${v.qty} item</td><td>${fmt(v.revenue)}</td></tr>`).join("")}</table>`:'<div class="empty">Belum ada menu terjual pada periode ini.</div>';
+ document.getElementById("menuSalesDetail").innerHTML=pageRows.length?`<table class="detail-table"><tr><th>Tanggal</th><th>Nama Menu</th><th>Shift</th><th>Terjual</th><th>Harga</th></tr>${pageRows.map(v=>`<tr><td>${v.date}</td><td>${v.name}</td><td>${v.shift==='shift2'?'Shift 2':v.shift==='shift1'?'Shift 1':'Luar Shift'}</td><td>${v.qty} item</td><td>${fmt(v.revenue)}</td></tr>`).join("")}</table>`:'<div class="empty">Belum ada menu terjual pada periode ini.</div>';
  document.getElementById("menuSalesPagination").innerHTML=ranked.length?pageButtons("menuSalesPage",menuSalesPage,ranked.length):`<span class="page-info">0 data</span>`;
- document.querySelector("#dashboard .greet h2").textContent=isAdmin()?"Selamat datang 👋":"Halo, "+currentUser.name+" 👋";
- document.querySelector("#dashboard .greet p").textContent=isAdmin()?"Ringkasan aktivitas kedai hari ini.":"Ringkasan aktivitas shift Anda hari ini.";updateDashboardInsights();
+ document.querySelector("#dashboard .greet h2").textContent=isAdmin()?"Selamat datang ??":"Halo, "+currentUser.name+" ??";
+ document.querySelector("#dashboard .greet p").textContent=isAdmin()?"Ringkasan aktivitas kedai hari ini.":"Ringkasan aktivitas shift Anda hari ini.";
+ updateDashboardInsights();
 }
 
 // ===== Fitur Premium POS v3.0 =====
