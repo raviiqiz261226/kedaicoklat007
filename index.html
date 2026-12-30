@@ -1207,7 +1207,7 @@ async function dashboard(){
  let pages=Math.max(1,Math.ceil(ranked.length/PAGE_SIZE));menuSalesPage=Math.min(menuSalesPage,pages);let pageRows=ranked.slice((menuSalesPage-1)*PAGE_SIZE,menuSalesPage*PAGE_SIZE);
  document.getElementById("menuSalesDetail").innerHTML=pageRows.length?`<table class="detail-table"><tr><th>Tanggal</th><th>Nama Menu</th><th>Shift</th><th>Terjual</th><th>Harga</th></tr>${pageRows.map(v=>`<tr><td>${v.date}</td><td>${v.name}</td><td>${v.shift==='shift2'?'Shift 2':v.shift==='shift1'?'Shift 1':'Luar Shift'}</td><td>${v.qty} item</td><td>${fmt(v.revenue)}</td></tr>`).join("")}</table>`:'<div class="empty">Belum ada menu terjual pada periode ini.</div>';
  document.getElementById("menuSalesPagination").innerHTML=ranked.length?pageButtons("menuSalesPage",menuSalesPage,ranked.length):`<span class="page-info">0 data</span>`;
- document.querySelector("#dashboard .greet h2").textContent=isAdmin()?"Selamat datang ??":"Halo, "+currentUser.name+" ??";
+ document.querySelector("#dashboard .greet h2").textContent="Selamat datang, "+(currentUser?.name||'Pengguna')+"!";
  document.querySelector("#dashboard .greet p").textContent=isAdmin()?"Ringkasan aktivitas kedai hari ini.":"Ringkasan aktivitas shift Anda hari ini.";
  updateDashboardInsights();
 }
