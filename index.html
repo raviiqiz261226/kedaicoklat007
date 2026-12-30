@@ -252,6 +252,7 @@ main{padding-bottom:110px}
 <div class="panel" id="openingCashPanel"><div class="panelhead"><h3>Modal Awal Kas</h3><span class="pill" id="openingCashStatus">Belum diisi</span></div><p class="muted" id="openingCashHelp">Masukkan saldo uang tunai yang tersedia di laci kas. Kas awal bukan omzet penjualan.</p><div class="opening-cash-controls" id="openingCashControls"><input id="openingCashAmount" type="number" min="0" inputmode="numeric" placeholder="Jumlah uang awal (Rp)"><button class="primary" onclick="saveOpeningCash()">Simpan Modal Awal</button></div><div class="muted" id="openingCashMeta"></div></div>
 <div class="panel" id="shiftSessionPanel"><div class="panelhead"><h3>Sesi Shift Kasir</h3><span class="pill" id="shiftSessionStatus">-</span></div>
   <p class="muted" id="shiftSessionHelp">Buka/tutup shift agar transaksi tercatat rapi per shift. Tombol aktif hanya pada jam shift yang sesuai.</p>
+  <div class="form-actions" style="margin-top:8px"><button class="btn-icon danger" onclick="resetTodayShiftSessions()">Reset Sesi Shift Hari Ini</button></div>
   <div class="form-grid" style="margin-top:10px">
     <div class="field"><label>Shift 1 (08.00-16.00)</label><div class="action-group" style="justify-content:flex-start"><button class="btn-icon edit" id="openShift1Btn" onclick="openShiftSession('shift1')">Buka Shift 1</button><button class="btn-icon danger" id="closeShift1Btn" onclick="closeShiftSession('shift1')">Tutup Shift 1</button></div><div class="muted" id="shift1SessionInfo" style="margin-top:6px"></div></div>
     <div class="field"><label>Shift 2 (14.00-21.00)</label><div class="action-group" style="justify-content:flex-start"><button class="btn-icon edit" id="openShift2Btn" onclick="openShiftSession('shift2')">Buka Shift 2</button><button class="btn-icon danger" id="closeShift2Btn" onclick="closeShiftSession('shift2')">Tutup Shift 2</button></div><div class="muted" id="shift2SessionInfo" style="margin-top:6px"></div></div>
@@ -509,6 +510,21 @@ function renderOpeningCash(){let panel=document.getElementById("openingCashPanel
 async function saveOpeningCash(){if(!currentUser)return;if(!isAdmin())return alert("Hanya Owner yang dapat mencatat atau mengubah kas awal.");let field=document.getElementById("openingCashAmount"),amount=Number(field?.value);if(!field||field.value.trim()===""||!Number.isFinite(amount)||amount<0)return alert("Masukkan jumlah kas awal yang valid (nol atau lebih).");let previous=getOpeningCash(),hasTodayTx=tx.some(t=>localDateKey(new Date(t.date))===localDateKey()&&(t.status||"Selesai")!=="Dibatalkan");if(hasTodayTx&&!previous&&!confirm("Transaksi uji coba sudah ada hari ini. Kas awal akan dicatat sebagai INPUT SUSULAN dan tidak mengubah transaksi lama. Lanjutkan?"))return;let entry={date:localDateKey(),amount,by:currentUser.name,at:new Date().toISOString(),backfilled:!!(hasTodayTx||previous?.backfilled),previousAmount:previous?previous.amount:null};try{await upsertOpeningCashRow(entry);openingCashToday=entry;renderOpeningCash();alert("Kas awal berhasil disimpan. Nilai ini tetap terpisah dari omzet penjualan.");}catch(e){console.error(e);alert("Gagal menyimpan kas awal: "+(e.message||e));}}
 
 function getShiftSession(date, shift){ return shiftSessions.find(s=>s.date===date && s.shift===shift) || null; }
+async function resetTodayShiftSessions(){
+  if(!currentUser) return;
+  if(!isAdmin()) return alert('Hanya Owner yang dapat reset sesi shift.');
+  const date=localDateKey();
+  if(!confirm('Reset semua sesi shift untuk hari ini ('+date+')? Data buka/tutup shift hari ini akan dihapus.')) return;
+  try{
+    const {error}=await sb.from(DB.shift_sessions).delete().eq('business_date', date);
+    if(error) throw error;
+    shiftSessions = shiftSessions.filter(s=>s.date!==date);
+    await addAudit('reset_shift_session', 'Reset sesi shift hari ini ('+date+')', date);
+    renderShiftSessions();
+    alert('Sesi shift hari ini berhasil direset.');
+  }catch(e){ console.error(e); alert('Gagal reset sesi shift: '+(e.message||e)); }
+}
+
 function isShiftTime(shift, d=new Date()){
   const mins=d.getHours()*60+d.getMinutes();
   if(shift==='shift1') return mins>=8*60 && mins<=16*60;
