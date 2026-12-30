@@ -778,7 +778,7 @@ function shiftForDate(date){let d=new Date(date),m=d.getHours()*60+d.getMinutes(
 function visibleTransactions(){if(isAdmin())return tx;let assigned=currentShift||currentUser?.shift||"shift1";return tx.filter(t=>{let owner=users.find(u=>u.username===t.cashierUsername);let txShift=t.shift||(owner&&owner.shift)||shiftForDate(t.date);return txShift===assigned})}
 function dashboardTransactions(){if(isAdmin())return tx;const shift=currentShift||currentUser?.shift||"shift1";const formatter=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Jakarta",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});return visibleTransactions().filter(t=>{const parts=formatter.formatToParts(new Date(t.date));const hour=Number(parts.find(x=>x.type==="hour")?.value||0),minute=Number(parts.find(x=>x.type==="minute")?.value||0),mins=hour*60+minute;return shift==="shift2"?(mins>=14*60&&mins<=21*60):(mins>=8*60&&mins<=16*60);})}
 function openReceipt(id){let t=visibleTransactions().find(x=>x.id===id);if(!t)return;renderReceipt(t);go("receipt")}
-let historyPage=1,menuSalesPage=1,inventoryPage=1,stockHistoryPage=1,menuActivePage=1,recipePage=1,editingProductId=null;
+let historyPage=1,menuSalesPage=1,reportPage=1,inventoryPage=1,stockHistoryPage=1,menuActivePage=1,recipePage=1,editingProductId=null;
 const PAGE_SIZE=5;
 function pageButtons(target,page,total){
  let pages=Math.max(1,Math.ceil(total/PAGE_SIZE));
