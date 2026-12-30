@@ -560,7 +560,7 @@ async function resetOpeningCashToday(){
   const date=localDateKey();
   if(!confirm('Reset data kas awal untuk hari ini ('+date+')?')) return;
   try{
-    const {error}=await sb.from(DB.opening_cash).delete().eq('business_date', date);
+    const {error}=await sb.from(DB.opening_cash).delete().eq('date', date);
     if(error) throw error;
     if(openingCashToday && openingCashToday.date===date) openingCashToday=null;
     renderOpeningCash();
