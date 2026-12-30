@@ -1,7 +1,8 @@
-const CACHE_NAME = 'kedai-coklat-007-v1';
+const CACHE_NAME = 'kedai-coklat-007-v2';
 const ASSETS = [
   './',
   './index.html',
+  './config.js',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',

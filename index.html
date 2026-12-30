@@ -250,43 +250,120 @@ main{padding-bottom:110px}
 </main>
 <nav class="nav" id="mainNav"></nav>
 </div><!-- appShell -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="./config.js"></script>
 <script>
+const SUPABASE_URL = window.SUPABASE_URL || "";
+const SUPABASE_ANON_KEY = window.SUPABASE_ANON_KEY || "";
+const sb = (window.supabase && SUPABASE_URL && SUPABASE_ANON_KEY) ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+const DB = { products:'products', ingredients:'ingredients', users:'users', promos:'promos', transactions:'transactions', transaction_items:'transaction_items', expenses:'expenses', stock_log:'stock_log', opening_cash:'opening_cash' };
+function dbErr(err, fallback){ if(err){ console.error(err); alert('Gagal terhubung ke database: '+(err.message||err)); } return fallback; }
+async function dbSelect(table, queryBuilder){ if(!sb) return []; let q = sb.from(table).select('*'); if(queryBuilder) q = queryBuilder(q); const {data,error}=await q; if(error) return dbErr(error, []); return data||[]; }
+async function dbInsert(table, rows){ const {data,error}=await sb.from(table).insert(rows).select(); if(error){ dbErr(error); throw error; } return data; }
+async function dbUpsert(table, rows, options){ const {data,error}=await sb.from(table).upsert(rows, options||{}).select(); if(error){ dbErr(error); throw error; } return data; }
+async function dbUpdate(table, patch, match){ let q=sb.from(table).update(patch); Object.entries(match||{}).forEach(([k,v])=>q=q.eq(k,v)); const {data,error}=await q.select(); if(error){ dbErr(error); throw error; } return data; }
+async function dbDelete(table, match){ let q=sb.from(table).delete(); Object.entries(match||{}).forEach(([k,v])=>q=q.eq(k,v)); const {error}=await q; if(error){ dbErr(error); throw error; } }
+
 const seed=[["Es Teh Jumbo",3000],["Teh Anget",4000],["Es Teh Krampul",4000],["Es Teh Leci",5000],["Es Teh Mangga",5000],["Es Thai Tea",6000],["Es Milk Tea",5000],["Es Jeruk",4000],["Jeruk Anget",4000],["Es Capcin",7000],["Es Red Velvet",6000],["Es Coklat ORI",12000],["Es Coklat Vanila",12000],["Es Hazelnut",10000],["Es Taro",10000],["Es Green Tea",10000],["Es Bubble Gum",10000],["Es Caramel",10000],["Es Squash (Soda/Susu)",10000],["Es Teler",10000],["Es Teler Mini",7000],["Kopi Hitam",5000],["Pop Ice",5000],["Es Nutrisari",4000],["Es Beng-Beng",5000],["Es Milo",5000],["Es Good Day",5000],["Es Chocolatos",5000],["Es Susu",5000],["Es ABC Klepon",5000],["Es Nescafe",5000],["Es Syrup",4000]];
 const fmt=n=>"Rp"+Number(n||0).toLocaleString("id-ID");
-let products=JSON.parse(localStorage.getItem("kc_products")||"null")||seed.map((x,i)=>({id:i+1,name:x[0],price:x[1],archived:false}));
-products=products.map(p=>({...p,archived:!!p.archived,unitCost:Number(p.unitCost||0),lowStock:Number(p.lowStock??10)}));
-function saveProducts(){localStorage.setItem("kc_products",JSON.stringify(products))}
-
-let tx=JSON.parse(localStorage.getItem("kc_tx")||"[]"),cart={},category="Semua",activePromo=null;
-let promos=JSON.parse(localStorage.getItem("kc_promos")||"[]");function savePromos(){localStorage.setItem("kc_promos",JSON.stringify(promos))}
-let expenses=JSON.parse(localStorage.getItem("kc_expenses")||"[]"),stockLog=JSON.parse(localStorage.getItem("kc_stocklog")||"[]");
-const baseIngredients=[{name:"Gula pasir",unit:"kg"},{name:"Susu Dairy Champ",unit:"ml"},{name:"Cup",unit:"pcs"},{name:"Plastik cup sealer",unit:"pcs"},{name:"Sedotan kecil",unit:"pcs"},{name:"Sedotan besar",unit:"pcs"},{name:"Kantong plastik",unit:"pcs"},{name:"Bubuk cokelat",unit:"gram"},{name:"Bubuk capcin",unit:"gram"},{name:"Cincau",unit:"gram"},{name:"Teh",unit:"gram"},{name:"Sirup botol - Leci",unit:"ml"},{name:"Sirup botol - Mangga",unit:"ml"},{name:"Sirup botol - Squash",unit:"ml"},{name:"Sirup botol - Es Syrup",unit:"ml"},{name:"Sirup botol - Umum",unit:"ml"}];
-const sachetNames=["Pop Ice","Nutrisari","Beng-Beng","Milo","Good Day","Chocolatos","ABC Klepon","Nescafe"];
-let ingredients=JSON.parse(localStorage.getItem("kc_ingredients")||"null");
-if(!Array.isArray(ingredients)){ingredients=baseIngredients.map((x,i)=>({id:i+1,...x,qty:0,cost:0,min:10}));sachetNames.forEach((n,i)=>ingredients.push({id:ingredients.length+1,name:"Minuman sachet - "+n,unit:"sachet",qty:0,cost:0,min:10}));localStorage.setItem("kc_ingredients",JSON.stringify(ingredients));}
-ingredients=ingredients.map(x=>({...x,archived:!!x.archived,recipe:x.recipe&&typeof x.recipe==="object"?x.recipe:{},openingQty:x.openingQty===undefined?null:Number(x.openingQty)}));
-function saveIngredients(){localStorage.setItem("kc_ingredients",JSON.stringify(ingredients));}
-
-function saveExpenses(){localStorage.setItem("kc_expenses",JSON.stringify(expenses))} function saveStockLog(){localStorage.setItem("kc_stocklog",JSON.stringify(stockLog))}
+let products=[];
+let tx=[],cart={},category="Semua",activePromo=null;
+let promos=[];
+let expenses=[],stockLog=[];
+let ingredients=[];
 const cats=["Semua","≤ Rp5.000","Rp5.001–Rp10.000","Rp10.001–Rp15.000","> Rp15.000"];
-let users=JSON.parse(localStorage.getItem("kc_users")||"null");
-if(!users){users=[{username:"owner",password:"owner123",name:"Pemilik",role:"admin",active:true},{username:"kasir",password:"kasir123",name:"Petugas Kasir",role:"cashier",active:true,shift:"shift1"}];localStorage.setItem("kc_users",JSON.stringify(users))}
-users=users.map(u=>u.role==="cashier"?({...u,shift:u.shift||"shift1"}):u);
+let users=[];
 let currentUser=null,currentShift=null;
-function save(){localStorage.setItem("kc_tx",JSON.stringify(tx))} function saveUsers(){localStorage.setItem("kc_users",JSON.stringify(users))}
+
+function mapProduct(r){ return {id:Number(r.id), name:r.name, price:Number(r.price||0), unitCost:Number(r.unit_cost||0), archived:!!r.archived, lowStock:Number(r.low_stock??10)}; }
+function mapIngredient(r){ return {id:Number(r.id), name:r.name, unit:r.unit||'pcs', qty:Number(r.qty||0), cost:Number(r.cost||0), min:Number(r.min_qty??10), openingQty:(r.opening_qty===null||r.opening_qty===undefined)?null:Number(r.opening_qty), archived:!!r.archived, recipe:(r.recipe&&typeof r.recipe==='object')?r.recipe:{}, note:r.note||'', noteUpdatedAt:r.note_updated_at||null, noteUpdatedBy:r.note_updated_by||null}; }
+function mapUser(r){ return {id:r.id, username:r.username, password:r.password, name:r.name, role:r.role, active:r.active!==false, shift:r.shift|| (r.role==='cashier'?'shift1':null)}; }
+function mapPromo(r){ return {id:r.id, code:r.code, productId:r.product_id ?? 'all', type:r.type, value:Number(r.value||0), active:r.active!==false}; }
+function mapExpense(r){ return {id:r.id, name:r.name, amount:Number(r.amount||0), date:r.date, by:r.by_name||''}; }
+function mapStockLog(r){ return {id:r.id, date:r.date, product:r.product, change:Number(r.change||0), unit:r.unit||'', note:r.note||'', balance:r.balance===null||r.balance===undefined?undefined:Number(r.balance), by:r.by_name||''}; }
+function mapTx(r, items){ return {id:r.id, date:r.date, cashierUsername:r.cashier_username, cashierName:r.cashier_name, shift:r.shift, subtotal:Number(r.subtotal||0), discount:Number(r.discount||0), promoCode:r.promo_code||'', status:r.status||'Selesai', items:(items||[]).map(i=>({productId:i.product_id, name:i.name, price:Number(i.price||0), unitCost:Number(i.unit_cost||0), qty:Number(i.qty||0)})), total:Number(r.total||0), payment:r.payment, cash:Number(r.cash||0), change:Number(r.change||0), paymentStatus:r.payment_status||'PAID', stockApplied:!!r.stock_applied}; }
+
+async function loadAll(){
+  if(!sb){ alert('Konfigurasi Supabase belum diisi. Periksa config.js'); return; }
+  const [pRes,iRes,uRes,prRes,eRes,sRes,tRes,tiRes,ocRes] = await Promise.all([
+    sb.from(DB.products).select('*').order('id'),
+    sb.from(DB.ingredients).select('*').order('id'),
+    sb.from(DB.users).select('*').order('id'),
+    sb.from(DB.promos).select('*').order('id'),
+    sb.from(DB.expenses).select('*').order('date',{ascending:false}).order('id',{ascending:false}),
+    sb.from(DB.stock_log).select('*').order('date',{ascending:false}).order('id',{ascending:false}),
+    sb.from(DB.transactions).select('*').order('date',{ascending:false}),
+    sb.from(DB.transaction_items).select('*'),
+    sb.from(DB.opening_cash).select('*')
+  ]);
+  const err = [pRes,iRes,uRes,prRes,eRes,sRes,tRes,tiRes,ocRes].find(r=>r.error)?.error;
+  if(err){ console.error(err); alert('Gagal memuat data dari Supabase: '+err.message+'\\n\\nPastikan query tabel sudah dijalankan di Supabase SQL Editor.'); }
+  products = (pRes.data||[]).map(mapProduct);
+  ingredients = (iRes.data||[]).map(mapIngredient);
+  users = (uRes.data||[]).map(mapUser);
+  promos = (prRes.data||[]).map(mapPromo);
+  expenses = (eRes.data||[]).map(mapExpense);
+  stockLog = (sRes.data||[]).map(mapStockLog);
+  const itemsByTx = {};
+  (tiRes.data||[]).forEach(it=>{ (itemsByTx[it.transaction_id] = itemsByTx[it.transaction_id]||[]).push(it); });
+  tx = (tRes.data||[]).map(r=>mapTx(r, itemsByTx[r.id]||[]));
+  openingCashCache = {};
+  (ocRes.data||[]).forEach(r=>{ openingCashCache[r.date] = {date:r.date,amount:Number(r.amount||0),by:r.by_name,at:r.recorded_at,backfilled:!!r.backfilled,previousAmount:r.previous_amount===null?null:Number(r.previous_amount)}; });
+  openingCashToday = openingCashCache[localDateKey()] || null;
+}
+
+async function saveProductRow(p){
+  const row={name:p.name, price:Number(p.price||0), unit_cost:Number(p.unitCost||0), archived:!!p.archived, low_stock:Number(p.lowStock??10)};
+  if(p.id){ const {error}=await sb.from(DB.products).update(row).eq('id',p.id); if(error) throw error; }
+  else { const {data,error}=await sb.from(DB.products).insert(row).select().single(); if(error) throw error; p.id=data.id; }
+}
+async function saveProducts(){ /* kept for compatibility; individual ops save directly */ }
+async function saveIngredients(){ /* compatibility no-op; use saveIngredientRow */ }
+async function saveIngredientRow(x){
+  const row={name:x.name, unit:x.unit||'pcs', qty:Number(x.qty||0), cost:Number(x.cost||0), min_qty:Number(x.min??10), opening_qty:(x.openingQty===null||x.openingQty===undefined)?null:Number(x.openingQty), archived:!!x.archived, recipe:x.recipe||{}, note:x.note||null, note_updated_at:x.noteUpdatedAt||null, note_updated_by:x.noteUpdatedBy||null};
+  if(x.id){ const {error}=await sb.from(DB.ingredients).update(row).eq('id',x.id); if(error) throw error; }
+  else { const {data,error}=await sb.from(DB.ingredients).insert(row).select().single(); if(error) throw error; x.id=data.id; }
+}
+async function savePromos(){ /* compatibility */ }
+async function savePromoRow(p){
+  const row={code:p.code, product_id:String(p.productId ?? 'all'), type:p.type, value:Number(p.value||0), active:p.active!==false};
+  if(p.id){ const {error}=await sb.from(DB.promos).update(row).eq('id',p.id); if(error) throw error; }
+  else { const {data,error}=await sb.from(DB.promos).upsert(row,{onConflict:'code'}).select().single(); if(error) throw error; p.id=data.id; }
+}
+async function saveExpenses(){ /* compatibility */ }
+async function addExpenseRow(e){ const {data,error}=await sb.from(DB.expenses).insert({name:e.name,amount:Number(e.amount||0),date:e.date,by_name:e.by||null}).select().single(); if(error) throw error; return mapExpense(data); }
+async function deleteExpenseRow(id){ const {error}=await sb.from(DB.expenses).delete().eq('id',id); if(error) throw error; }
+async function saveStockLog(){ /* compatibility */ }
+async function addStockLogRow(x){ const {data,error}=await sb.from(DB.stock_log).insert({date:x.date,product:x.product,change:Number(x.change||0),unit:x.unit||null,note:x.note||null,balance:x.balance===undefined?null:Number(x.balance),by_name:x.by||null}).select().single(); if(error) throw error; return mapStockLog(data); }
+async function saveUsers(){ /* compatibility */ }
+async function saveUserRow(u){ const row={username:u.username,password:u.password,name:u.name,role:u.role,active:u.active!==false,shift:u.shift||null}; if(u.id){ const {error}=await sb.from(DB.users).update(row).eq('id',u.id); if(error) throw error; } else { const {data,error}=await sb.from(DB.users).insert(row).select().single(); if(error) throw error; u.id=data.id; } }
+async function save(){ /* compatibility */ }
+async function insertTransaction(t){
+  const row={id:t.id,date:t.date,cashier_username:t.cashierUsername,cashier_name:t.cashierName,shift:t.shift,subtotal:Number(t.subtotal||0),discount:Number(t.discount||0),promo_code:t.promoCode||null,status:t.status,total:Number(t.total||0),payment:t.payment,cash:Number(t.cash||0),change:Number(t.change||0),payment_status:t.paymentStatus,stock_applied:!!t.stockApplied};
+  const {error}=await sb.from(DB.transactions).insert(row); if(error) throw error;
+  const items=(t.items||[]).map(i=>({transaction_id:t.id,product_id:i.productId||null,name:i.name,price:Number(i.price||0),unit_cost:Number(i.unitCost||0),qty:Number(i.qty||0)}));
+  if(items.length){ const {error:e2}=await sb.from(DB.transaction_items).insert(items); if(e2) throw e2; }
+}
+async function updateTransactionRow(t){ const {error}=await sb.from(DB.transactions).update({status:t.status,stock_applied:!!t.stockApplied}).eq('id',t.id); if(error) throw error; }
+
+let openingCashCache={};
+async function getOpeningCashRow(day){ if(openingCashCache[day]) return openingCashCache[day]; const {data,error}=await sb.from(DB.opening_cash).select('*').eq('date',day).maybeSingle(); if(error){ console.error(error); return null; } if(data){ openingCashCache[day]={date:data.date,amount:Number(data.amount||0),by:data.by_name,at:data.recorded_at,backfilled:!!data.backfilled,previousAmount:data.previous_amount===null?null:Number(data.previous_amount)}; return openingCashCache[day]; } return null; }
+async function upsertOpeningCashRow(entry){ const row={date:entry.date,amount:Number(entry.amount||0),by_name:entry.by,recorded_at:entry.at,backfilled:!!entry.backfilled,previous_amount:entry.previousAmount}; const {error}=await sb.from(DB.opening_cash).upsert(row,{onConflict:'date'}); if(error) throw error; openingCashCache[entry.date]=entry; }
 
 function localDateKey(d=new Date()){let y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),day=String(d.getDate()).padStart(2,"0");return `${y}-${m}-${day}`}
-function getOpeningCash(){let x=JSON.parse(localStorage.getItem("kc_opening_cash")||"null");return x&&x.date===localDateKey()?x:null}
-function getOpeningCashForDate(day){let history=JSON.parse(localStorage.getItem("kc_opening_cash_history")||"{}");let todayEntry=getOpeningCash();return todayEntry&&todayEntry.date===day?todayEntry:(history[day]||null)}
+let openingCashToday=null;
+async function refreshOpeningCash(day=localDateKey()){ openingCashToday = await getOpeningCashRow(day); return openingCashToday; }
+function getOpeningCash(){ return openingCashToday && openingCashToday.date===localDateKey()?openingCashToday:null; }
+function getOpeningCashForDate(day){ return openingCashCache[day] || null; }
 function renderOpeningCash(){let panel=document.getElementById("openingCashPanel");if(!panel)return;let entry=getOpeningCash(),controls=document.getElementById("openingCashControls"),status=document.getElementById("openingCashStatus"),help=document.getElementById("openingCashHelp"),meta=document.getElementById("openingCashMeta");let hasTodayTx=tx.some(t=>localDateKey(new Date(t.date))===localDateKey()&&(t.status||"Selesai")!=="Dibatalkan");if(entry){status.textContent="Sudah dicatat";status.style.background="#e4f2e9";status.style.color="#26764c";help.textContent="Kas awal dapat diperbarui kapan saja. Nilainya dicatat terpisah dari omzet penjualan.";}else{status.textContent="Belum diisi";status.style.background="#fff0df";status.style.color="#9b571f";help.textContent=hasTodayTx?"Ada transaksi uji coba hari ini. Anda tetap dapat memasukkan kas awal sekarang; tandai sebagai input susulan untuk menjaga kejelasan laporan.":"Masukkan uang tunai yang tersedia di laci kas pada awal operasional hari ini.";}controls.innerHTML=`<input id="openingCashAmount" type="number" min="0" inputmode="numeric" value="${entry?Number(entry.amount):''}" placeholder="Jumlah kas awal (Rp)"><button class="primary" onclick="saveOpeningCash()">${entry?"Perbarui Kas Awal":"Simpan Kas Awal"}</button>`;meta.textContent=entry?`Terakhir dicatat oleh ${entry.by||"Petugas"} • ${new Date(entry.at).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"})}${entry.backfilled?" • Input susulan setelah transaksi uji coba":""}`:(hasTodayTx?"Catatan: input ini dibuat setelah transaksi hari ini, bukan saldo pembukaan historis yang terverifikasi.":"Kas awal bukan omzet dan tidak menambah penjualan.");}
-function saveOpeningCash(){if(!currentUser)return;if(!isAdmin())return alert("Hanya Owner yang dapat mencatat atau mengubah kas awal.");let field=document.getElementById("openingCashAmount"),amount=Number(field?.value);if(!field||field.value.trim()===""||!Number.isFinite(amount)||amount<0)return alert("Masukkan jumlah kas awal yang valid (nol atau lebih).");let previous=getOpeningCash(),hasTodayTx=tx.some(t=>localDateKey(new Date(t.date))===localDateKey()&&(t.status||"Selesai")!=="Dibatalkan");if(hasTodayTx&&!previous&&!confirm("Transaksi uji coba sudah ada hari ini. Kas awal akan dicatat sebagai INPUT SUSULAN dan tidak mengubah transaksi lama. Lanjutkan?"))return;let entry={date:localDateKey(),amount,by:currentUser.name,at:new Date().toISOString(),backfilled:!!(hasTodayTx||previous?.backfilled),previousAmount:previous?previous.amount:null};localStorage.setItem("kc_opening_cash",JSON.stringify(entry));let cashHistory=JSON.parse(localStorage.getItem("kc_opening_cash_history")||"{}");cashHistory[entry.date]=entry;localStorage.setItem("kc_opening_cash_history",JSON.stringify(cashHistory));renderOpeningCash();alert("Kas awal berhasil disimpan. Nilai ini tetap terpisah dari omzet penjualan.");}
+async function saveOpeningCash(){if(!currentUser)return;if(!isAdmin())return alert("Hanya Owner yang dapat mencatat atau mengubah kas awal.");let field=document.getElementById("openingCashAmount"),amount=Number(field?.value);if(!field||field.value.trim()===""||!Number.isFinite(amount)||amount<0)return alert("Masukkan jumlah kas awal yang valid (nol atau lebih).");let previous=getOpeningCash(),hasTodayTx=tx.some(t=>localDateKey(new Date(t.date))===localDateKey()&&(t.status||"Selesai")!=="Dibatalkan");if(hasTodayTx&&!previous&&!confirm("Transaksi uji coba sudah ada hari ini. Kas awal akan dicatat sebagai INPUT SUSULAN dan tidak mengubah transaksi lama. Lanjutkan?"))return;let entry={date:localDateKey(),amount,by:currentUser.name,at:new Date().toISOString(),backfilled:!!(hasTodayTx||previous?.backfilled),previousAmount:previous?previous.amount:null};try{await upsertOpeningCashRow(entry);openingCashToday=entry;renderOpeningCash();alert("Kas awal berhasil disimpan. Nilai ini tetap terpisah dari omzet penjualan.");}catch(e){console.error(e);alert("Gagal menyimpan kas awal: "+(e.message||e));}}
 function login(){let u=document.getElementById("loginUsername").value.trim(),pw=document.getElementById("loginPassword").value,found=users.find(x=>x.username===u&&x.password===pw&&x.active!==false);if(!found){document.getElementById("loginError").textContent="Username atau password salah, atau akun tidak aktif.";return}currentUser=found;currentShift=found.role==="admin"?null:document.getElementById("loginShift").value;document.getElementById("loginError").textContent="";document.getElementById("loginScreen").classList.add("hidden");document.getElementById("appShell").classList.remove("hidden");let role=found.role==="admin"?"Admin/Owner":("Kasir • "+(currentShift==="shift2"?"Shift 2 (14.00–21.00)":"Shift 1 (08.00–16.00)"));document.getElementById("signedInAs").textContent=" • "+found.name+" ("+role+")";renderNav();paymentChanged();go("dashboard");}
 function logout(){currentUser=null;currentShift=null;cart={};document.getElementById("appShell").classList.add("hidden");document.getElementById("loginScreen").classList.remove("hidden");document.getElementById("loginPassword").value=""}
 
 document.getElementById("loginUsername").addEventListener("input",()=>{let u=document.getElementById("loginUsername").value.trim(),candidate=users.find(x=>x.username===u);document.getElementById("loginShiftWrap").style.display=candidate&&candidate.role==="admin"?"none":"block";});
 function isAdmin(){return !!currentUser&&currentUser.role==="admin"} function requireAdmin(){if(!isAdmin()){alert("Akses dibatasi. Hanya Owner yang dapat membuka pengaturan ini.");go("dashboard");return false}return true}
 function renderNav(){let items=[["dashboard","⌂","Beranda"],["cashier","▣","Kasir"],["history","◷","Riwayat"],["reports","▤","Laporan"]];items.push(["inventory","▦","Stok"]);if(isAdmin())items.push(["menu","☕","Menu"],["users","♙","Petugas"]);items.push(["logout","↪","Keluar"]);document.getElementById("mainNav").innerHTML=items.map(([id,ic,label])=>`<button onclick="${id==="logout"?"logout()":`go('${id}',this)`}"><span>${ic}</span>${label}</button>`).join("")}
-function go(id,btn){if(document.getElementById("stockEditModal")&&!document.getElementById("stockEditModal").classList.contains("hidden"))closeStockModal();if(document.getElementById("cartFab"))document.getElementById("cartFab").classList.add("hidden");if(["menu","users"].includes(id)&&!requireAdmin())return;if(id==="inventory"&&!currentUser)return;document.querySelectorAll("main>section").forEach(s=>s.classList.add("hidden"));document.getElementById(id).classList.remove("hidden");document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));if(btn)btn.classList.add("active");if(id==="dashboard")dashboard();if(id==="cashier"){renderProducts();renderCart()}if(id==="history"){historyPage=1;renderHistory();}if(id==="reports")renderReports();if(id==="menu"){resetProductForm();renderMenu();renderPromoAdmin();renderRecipeEditor();}if(id==="users")renderUsers();if(id==="inventory")renderInventory()}
+async function go(id,btn){if(document.getElementById("stockEditModal")&&!document.getElementById("stockEditModal").classList.contains("hidden"))closeStockModal();if(document.getElementById("cartFab"))document.getElementById("cartFab").classList.add("hidden");if(["menu","users"].includes(id)&&!requireAdmin())return;if(id==="inventory"&&!currentUser)return;document.querySelectorAll("main>section").forEach(s=>s.classList.add("hidden"));document.getElementById(id).classList.remove("hidden");document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));if(btn)btn.classList.add("active");if(id==="dashboard")await dashboard();if(id==="cashier"){renderProducts();renderCart()}if(id==="history"){historyPage=1;renderHistory();}if(id==="reports")await renderReports();if(id==="menu"){resetProductForm();renderMenu();renderPromoAdmin();renderRecipeEditor();}if(id==="users")renderUsers();if(id==="inventory")renderInventory()}
 function productCat(p){const price=Number(p.price||0);if(price<=5000)return "≤ Rp5.000";if(price<=10000)return "Rp5.001–Rp10.000";if(price<=15000)return "Rp10.001–Rp15.000";return "> Rp15.000"}
 function renderProducts(){let q=(document.getElementById("searchMenu").value||"").toLowerCase();document.getElementById("categories").innerHTML=cats.map(c=>`<button class="${category===c?'active':''}" onclick="category='${c}';renderProducts()">${c}</button>`).join("");document.getElementById("products").innerHTML=products.filter(p=>!p.archived&&(category==="Semua"||productCat(p)===category)&&p.name.toLowerCase().includes(q)).map(p=>{let qty=cart[p.id]||0,disabled=false;return `<div class="product"><div class="emoji">🥤</div><b>${p.name}</b><div class="price">${fmt(p.price)}</div><div class="product-qty">${qty?`<button onclick="changeQty(${p.id},-1)">−</button><b>${qty}</b><button ${disabled?'disabled':''} onclick="changeQty(${p.id},1)">＋</button>`:`<button style="width:100%;font-size:13px" ${disabled?'disabled':''} onclick="add(${p.id})">${disabled?'Stok habis':'＋ Tambah'}</button>`}</div></div>`}).join("");updateCartFab()}
 function add(id){let p=products.find(x=>x.id==id);cart[id]=(cart[id]||0)+1;renderProducts();renderCart()} function changeQty(id,d){let p=products.find(x=>x.id==id),next=(cart[id]||0)+d;cart[id]=next;if(cart[id]<=0)delete cart[id];if(activePromo&&!promoEligible(activePromo))activePromo=null;renderProducts();renderCart()}
@@ -299,12 +376,12 @@ function updateCartFab(){let count=Object.values(cart).reduce((a,b)=>a+b,0),fab=
 function openCartDetail(){document.getElementById("cartPanel").scrollIntoView({behavior:"smooth",block:"start"})}
 function renderCart(){let entries=Object.entries(cart);if(!activePromo)document.getElementById("promoStatus").textContent="";document.getElementById("cart").innerHTML=entries.length?entries.map(([id,q])=>{let p=products.find(x=>x.id==id);return `<div class="cartline"><div><b>${p.name}</b><div class="muted">${fmt(p.price)} × ${q}</div></div><div class="qty"><button onclick="changeQty(${id},-1)">−</button><b>${q}</b><button onclick="changeQty(${id},1)">＋</button></div></div>`}).join(""):'<div class="empty">Keranjang masih kosong.</div>';document.getElementById("cartSubtotal").textContent=fmt(subtotal());document.getElementById("cartDiscount").textContent="−"+fmt(discountAmount());document.getElementById("cartTotal").textContent=fmt(total());updateCartFab();updateChange()}
 function updateChange(){let c=Number(document.getElementById("cash").value||0);document.getElementById("change").textContent=fmt(Math.max(0,c-total()))}document.getElementById("cash").addEventListener("input",updateChange);function clearCart(){cart={};activePromo=null;document.getElementById("promoCode").value="";document.getElementById("promoStatus").textContent="";renderProducts();renderCart()}
-function savePromo(){if(!requireAdmin())return;let code=document.getElementById("promoNewCode").value.trim().toUpperCase(),productId=document.getElementById("promoProduct").value,type=document.getElementById("promoType").value,value=Number(document.getElementById("promoValue").value);if(!code||!Number.isFinite(value)||value<=0||(type==="percent"&&value>100))return alert("Isi kode dan besaran promo dengan benar (persen maksimal 100).");promos=promos.filter(x=>x.code!==code);promos.push({code,productId,type,value,active:true});savePromos();renderPromoAdmin();alert("Promo "+code+" berhasil disimpan.")}
+async function savePromo(){if(!requireAdmin())return;let code=document.getElementById("promoNewCode").value.trim().toUpperCase(),productId=document.getElementById("promoProduct").value,type=document.getElementById("promoType").value,value=Number(document.getElementById("promoValue").value);if(!code||!Number.isFinite(value)||value<=0||(type==="percent"&&value>100))return alert("Isi kode dan besaran promo dengan benar (persen maksimal 100).");try{const row={code,productId:String(productId),type,value:Number(value),active:true};const {data,error}=await sb.from(DB.promos).upsert(row,{onConflict:'code'}).select().single(); if(error) throw error; const saved=mapPromo(data); const idx=promos.findIndex(x=>x.code===code); if(idx>=0)promos[idx]=saved; else promos.push(saved); renderPromoAdmin(); alert("Promo "+code+" berhasil disimpan.");}catch(e){console.error(e);alert('Gagal menyimpan promo: '+(e.message||e));}}
 function renderPromoAdmin(){let sel=document.getElementById("promoProduct");if(!sel)return;sel.innerHTML='<option value="all">Semua menu</option>'+products.filter(p=>!p.archived).map(p=>`<option value="${p.id}">${p.name}</option>`).join("");document.getElementById("promoList").innerHTML=promos.length?promos.map((p,i)=>`<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><span><b>${p.code}</b><br><small class="muted">${p.productId==="all"?"Semua menu":products.find(x=>String(x.id)===String(p.productId))?.name||"Menu"} • ${p.type==="percent"?p.value+"%":fmt(p.value)}</small></span><button class="soft" onclick="togglePromo(${i})">${p.active===false?"Aktifkan":"Nonaktifkan"}</button></div>`).join(""):'<div class="muted">Belum ada kode promo.</div>'}
-function togglePromo(i){promos[i].active=promos[i].active===false;savePromos();renderPromoAdmin()}
+async function togglePromo(i){const p=promos[i]; if(!p) return; const next=p.active===false; try{const {error}=await sb.from(DB.promos).update({active:next}).eq('id',p.id); if(error) throw error; p.active=next; renderPromoAdmin();}catch(e){console.error(e);alert('Gagal mengubah promo: '+(e.message||e));}}
 let pendingDigital=null;
 function paymentChanged(){let method=document.getElementById("payment").value,digital=method!=="Tunai";document.getElementById("cashFields").classList.toggle("hidden",digital);document.getElementById("changeRow").classList.toggle("hidden",digital);document.getElementById("digitalHint").classList.toggle("hidden",!digital);document.getElementById("digitalHintText").textContent=method==="Transfer"?"Simulasi instruksi transfer. Nomor rekening/VA tidak dibuat dan tidak dapat menerima dana.":method==="QRIS"?"Simulasi tampilan pembayaran QRIS. QR ini belum terhubung ke penyedia pembayaran.":"Simulasi pengalihan ke E-Wallet. Tidak ada aplikasi pembayaran yang dibuka.";}
-function checkout(){if(!currentUser)return logout();if(!getOpeningCash())return alert("Transaksi belum dapat dilakukan. Isi Modal Awal Kas terlebih dahulu melalui Beranda.");if(!Object.keys(cart).length)return alert("Keranjang masih kosong.");let method=document.getElementById("payment").value,amount=total(),cash=Number(document.getElementById("cash").value||0);if(method==="Tunai"&&cash<amount)return alert("Uang diterima belum mencukupi.");let id="KC-"+Date.now().toString().slice(-8),t={id,date:new Date().toISOString(),cashierUsername:currentUser.username,cashierName:currentUser.name,shift:currentShift||currentUser.shift||shiftForDate(new Date()),subtotal:subtotal(),discount:discountAmount(),promoCode:activePromo?.code||"",status:"Sedang Dilayani",items:Object.entries(cart).map(([pid,q])=>{let p=products.find(x=>x.id==pid);return {productId:p.id,name:p.name,price:p.price,unitCost:Number(p.unitCost||0),qty:q}}),total:amount,payment:method,cash:method==="Tunai"?cash:amount,change:method==="Tunai"?cash-amount:0,paymentStatus:method==="Tunai"?"PAID":"PENDING_SIMULATION"};if(!validateStockForTransaction(t))return;if(method!=="Tunai"){pendingDigital=t;showSimulation(t);return;}finalizeTransaction(t);}
+async function checkout(){if(!currentUser)return logout();await refreshOpeningCash();if(!getOpeningCash())return alert("Transaksi belum dapat dilakukan. Isi Modal Awal Kas terlebih dahulu melalui Beranda.");if(!Object.keys(cart).length)return alert("Keranjang masih kosong.");let method=document.getElementById("payment").value,amount=total(),cash=Number(document.getElementById("cash").value||0);if(method==="Tunai"&&cash<amount)return alert("Uang diterima belum mencukupi.");let id="KC-"+Date.now().toString().slice(-8),t={id,date:new Date().toISOString(),cashierUsername:currentUser.username,cashierName:currentUser.name,shift:currentShift||currentUser.shift||shiftForDate(new Date()),subtotal:subtotal(),discount:discountAmount(),promoCode:activePromo?.code||"",status:"Sedang Dilayani",items:Object.entries(cart).map(([pid,q])=>{let p=products.find(x=>x.id==pid);return {productId:p.id,name:p.name,price:p.price,unitCost:Number(p.unitCost||0),qty:q}}),total:amount,payment:method,cash:method==="Tunai"?cash:amount,change:method==="Tunai"?cash-amount:0,paymentStatus:method==="Tunai"?"PAID":"PENDING_SIMULATION",stockApplied:false};if(!validateStockForTransaction(t))return;if(method!=="Tunai"){pendingDigital=t;await showSimulation(t);return;}await finalizeTransaction(t);}
 function ingredientUsagePerPortion(ingredient,item){
  let configured=Number(ingredient.recipe?.[item.productId]||0);
  if(configured>0)return configured;
@@ -316,8 +393,8 @@ function ingredientUsagePerPortion(ingredient,item){
  return 0;
 }
 function validateStockForTransaction(t){for(const item of (t.items||[])){for(const ing of ingredients.filter(x=>!x.archived)){let per=ingredientUsagePerPortion(ing,item),need=per*Number(item.qty||0);if(need>Number(ing.qty||0)+1e-9)return alert(`Stok ${ing.name} tidak cukup untuk ${item.name}. Tersedia ${ing.qty} ${ing.unit}, diperlukan ${need} ${ing.unit}.`),false;}}return true;}
-function showSimulation(t){let method=t.payment,detail=method==="Transfer"?"Instruksi transfer (simulasi)":method==="QRIS"?"QRIS (simulasi)":"E-Wallet (simulasi)";let ok=confirm(`${detail}\nTotal: ${fmt(t.total)}\n\nIni hanya simulasi. Tidak ada uang sungguhan yang diproses.\n\nTekan OK untuk mensimulasikan pembayaran berhasil, atau Cancel untuk membatalkan.`);if(ok){t.paymentStatus="PAID_SIMULATED";finalizeTransaction(t);}else{pendingDigital=null;alert("Simulasi pembayaran dibatalkan. Pesanan belum disimpan sebagai transaksi lunas.");}}
-function finalizeTransaction(t){if(!applyStockForTransaction(t,false))return;tx.unshift(t);save();renderReceipt(t);clearCart();document.getElementById("cash").value="";pendingDigital=null;go("receipt");}
+async function showSimulation(t){let method=t.payment,detail=method==="Transfer"?"Instruksi transfer (simulasi)":method==="QRIS"?"QRIS (simulasi)":"E-Wallet (simulasi)";let ok=confirm(`${detail}\nTotal: ${fmt(t.total)}\n\nIni hanya simulasi. Tidak ada uang sungguhan yang diproses.\n\nTekan OK untuk mensimulasikan pembayaran berhasil, atau Cancel untuk membatalkan.`);if(ok){t.paymentStatus="PAID_SIMULATED";await finalizeTransaction(t);}else{pendingDigital=null;alert("Simulasi pembayaran dibatalkan. Pesanan belum disimpan sebagai transaksi lunas.");}}
+async function finalizeTransaction(t){try{await insertTransaction(t);tx.unshift(t);const ok=await applyStockForTransaction(t,false);if(!ok){/* transaksi sudah tersimpan; status stok belum diterapkan */}renderReceipt(t);clearCart();document.getElementById("cash").value="";pendingDigital=null;go("receipt");}catch(e){console.error(e);alert('Gagal menyimpan transaksi: '+(e.message||e));}}
 function renderReceipt(t){const d=new Date(t.date),dt=d.toLocaleDateString("id-ID",{day:"2-digit",month:"long",year:"numeric"}),tm=d.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"}),rows=t.items.map(i=>`<tr><td><b>${i.name}</b><br><span class="muted">${fmt(i.price)} × ${i.qty}</span></td><td class="num">${fmt(i.price*i.qty)}</td></tr>`).join("");document.getElementById("receiptPaper").innerHTML=`<div class="receipt-brand"><div class="logo">KEDAI COKLAT 007</div><div class="tagline">NOTA PEMBAYARAN • TERIMA KASIH TELAH BERBELANJA</div></div><div class="receipt-meta"><div class="row"><span>No. Transaksi</span><b>${t.id}</b></div><div class="row"><span>Tanggal</span><b>${dt}</b></div><div class="row"><span>Waktu</span><b>${tm} WIB</b></div><div class="row"><span>Kasir</span><b>${t.cashierName||"Kasir Kedai Coklat 007"}</b></div></div><table class="receipt-items"><thead><tr><th>Pesanan</th><th class="num">Jumlah</th></tr></thead><tbody>${rows}</tbody></table><div class="receipt-totals"><div class="row"><span>Subtotal</span><b>${fmt(t.subtotal??t.total)}</b></div><div class="row"><span>Promo ${t.promoCode||""}</span><b>−${fmt(t.discount||0)}</b></div><div class="row"><span>Total</span><b>${fmt(t.total)}</b></div><div class="row"><span>Metode pembayaran</span><b>${t.payment}</b></div><div class="row"><span>Status</span><b>${t.paymentStatus==="PAID_SIMULATED"?"LUNAS • SIMULASI":"LUNAS"}</b></div><div class="row"><span>${t.payment==="Tunai"?"Uang diterima":"Nominal pembayaran"}</span><b>${fmt(t.cash)}</b></div><div class="row"><span>Kembalian</span><b>${fmt(t.change)}</b></div><div class="row receipt-grand"><span>TOTAL BAYAR</span><b>${fmt(t.total)}</b></div></div><div class="receipt-thanks"><b>TERIMA KASIH 🙏</b><span class="muted">Pesanan Anda dibuat dengan sepenuh hati.</span><br><span class="logo">KEDAI COKLAT 007</span></div>`}
 function printReceipt(){window.print()} function newTransaction(){go("cashier");renderCart()}
 function shiftForDate(date){let d=new Date(date),m=d.getHours()*60+d.getMinutes();return m>=480&&m<960?"shift1":m>=840&&m<1260?"shift2":"outside"}
@@ -346,7 +423,7 @@ function renderHistory(){
  document.getElementById("historyTable").innerHTML=shown.length?`<table><tr><th>ID / Tanggal</th><th>Total</th><th>Bayar</th><th>Status</th></tr>${shown.map(t=>`<tr onclick="openReceipt('${t.id}')" style="cursor:pointer"><td><b>${t.id}</b><br><span class="muted">${new Date(t.date).toLocaleString("id-ID")}</span></td><td>${fmt(t.total)}</td><td>${t.payment}</td><td><select class="status-select" onclick="event.stopPropagation()" onchange="setTxStatus('${t.id}',this.value)"><option ${((t.status||"Selesai")==="Sedang Dilayani")?"selected":""}>Sedang Dilayani</option><option ${((t.status||"Selesai")==="Selesai")?"selected":""}>Selesai</option><option ${t.status==="Dibatalkan"?"selected":""}>Dibatalkan</option></select></td></tr>`).join("")}</table>`:'<div class="empty">Tidak ada transaksi pada filter ini.</div>';
  document.getElementById("historyPagination").innerHTML=rows.length?pageButtons("historyPage",historyPage,rows.length):`<span class="page-info">0 transaksi</span>`;
 }
-function setTxStatus(id,status){let t=tx.find(x=>x.id===id);if(!t)return;if(!["Sedang Dilayani","Selesai","Dibatalkan"].includes(status))return;if(status==="Dibatalkan"&&(t.status||"Selesai")!=="Dibatalkan"){if(!confirm("Konfirmasi pembatalan pesanan ini? Stok bahan baku yang sudah terpakai akan dikembalikan.")){renderHistory();return;}if(!applyStockForTransaction(t,true))return;}else if(status!=="Dibatalkan"&&t.status==="Dibatalkan"){if(!validateStockForTransaction(t)||!applyStockForTransaction(t,false))return;}t.status=status;save();renderHistory();if(document.getElementById("inventory")&&!document.getElementById("inventory").classList.contains("hidden"))renderInventory();}
+async function setTxStatus(id,status){let t=tx.find(x=>x.id===id);if(!t)return;if(!["Sedang Dilayani","Selesai","Dibatalkan"].includes(status))return;const prev=t.status||"Selesai";if(status==="Dibatalkan"&&prev!=="Dibatalkan"){if(!confirm("Konfirmasi pembatalan pesanan ini? Stok bahan baku yang sudah terpakai akan dikembalikan.")){renderHistory();return;}const ok=await applyStockForTransaction(t,true);if(!ok){renderHistory();return;}}else if(status!=="Dibatalkan"&&prev==="Dibatalkan"){if(!validateStockForTransaction(t)){renderHistory();return;}const ok=await applyStockForTransaction(t,false);if(!ok){renderHistory();return;}}t.status=status;try{await updateTransactionRow(t);}catch(e){console.error(e);alert('Gagal memperbarui status: '+(e.message||e));t.status=prev;}renderHistory();if(document.getElementById("inventory")&&!document.getElementById("inventory").classList.contains("hidden"))renderInventory();}
 function reportPeriodMatch(dateValue){let d=new Date(dateValue),date=document.getElementById("reportDate")?.value||"",month=document.getElementById("reportMonth")?.value??"",year=document.getElementById("reportYear")?.value??"";if(date&&localDateKey(d)!==date)return false;if(month!==""&&d.getMonth()!==Number(month))return false;if(year!==""&&d.getFullYear()!==Number(year))return false;return true}
 function clearReportFilters(){["reportDate","reportMonth","reportYear"].forEach(id=>{let el=document.getElementById(id);if(el)el.value=""});reportPage=1;renderReports()}
 function expenseFundingForPeriod(list){
@@ -371,21 +448,23 @@ function renderReports(){
   document.getElementById("expenseList").innerHTML=periodExpenses.length?`<div class="muted" style="margin-bottom:8px">${periodExpenses.length} catatan • Total ${fmt(expenseTotal)}. Penggunaan dana dihitung berurutan: kas awal terlebih dahulu, sisanya dari omzet.</div><div class="stock-table-wrap"><table><tr><th>Tanggal</th><th>Keterangan & sumber dana</th><th>Nominal</th><th>Dicatat oleh</th><th>Aksi</th></tr>${rows}</table></div>`:'<div class="muted">Belum ada pengeluaran pada periode ini. Setelah tombol Simpan Pengeluaran diklik, catatan akan muncul di tabel Riwayat Pengeluaran Harian ini.</div>';
  }
 }
-function addExpense(){if(!requireAdmin())return;let name=document.getElementById("expenseName").value.trim(),amount=Number(document.getElementById("expenseAmount").value);if(!name||amount<=0)return alert("Isi keterangan dan nominal biaya dengan benar.");expenses.unshift({name,amount,date:new Date().toISOString(),by:currentUser?.name||"Owner"});expenseFundingForPeriod(expenses);saveExpenses();document.getElementById("expenseName").value=document.getElementById("expenseAmount").value="";renderReports()}
-function removeExpense(i){if(!requireAdmin()||!confirm("Hapus catatan biaya ini?"))return;expenses.splice(i,1);saveExpenses();renderReports()}
+async function addExpense(){if(!requireAdmin())return;let name=document.getElementById("expenseName").value.trim(),amount=Number(document.getElementById("expenseAmount").value);if(!name||amount<=0)return alert("Isi keterangan dan nominal biaya dengan benar.");try{const saved=await addExpenseRow({name,amount,date:new Date().toISOString(),by:currentUser?.name||"Owner"}); expenses.unshift(saved); expenseFundingForPeriod(expenses); document.getElementById("expenseName").value=document.getElementById("expenseAmount").value=""; renderReports(); }catch(e){console.error(e);alert('Gagal menyimpan pengeluaran: '+(e.message||e));}}
+async function removeExpense(i){if(!requireAdmin()||!confirm("Hapus catatan biaya ini?"))return;const e=expenses[i]; if(!e) return; try{ if(e.id) await deleteExpenseRow(e.id); expenses.splice(i,1); renderReports(); }catch(err){console.error(err);alert('Gagal menghapus pengeluaran: '+(err.message||err));}}
 
 function resetProductForm(){editingProductId=null;document.getElementById("productName").value="";document.getElementById("productPrice").value="";document.getElementById("productCost").value="";document.getElementById("productFormTitle").textContent="Tambah Menu Baru";document.getElementById("saveProductBtn").textContent="＋ Tambah Menu";document.getElementById("cancelProductBtn").classList.add("hidden")}
-function saveProduct(){
+async function saveProduct(){
  if(!requireAdmin())return;
  let name=document.getElementById("productName").value.trim(),price=Number(document.getElementById("productPrice").value),unitCost=Number(document.getElementById("productCost").value||0);
  if(!name||!Number.isFinite(price)||price<=0||!Number.isFinite(unitCost)||unitCost<0)return alert("Masukkan nama, harga jual, dan HPP per porsi dengan benar.");
- if(editingProductId!==null){let p=products.find(x=>x.id===editingProductId);if(!p)return; p.name=name;p.price=price;p.unitCost=unitCost;}
- else{let id=Math.max(0,...products.map(p=>Number(p.id)||0))+1;products.push({id,name,price,unitCost,archived:false});}
- saveProducts();resetProductForm();renderMenu();renderProducts();
+ try{
+  if(editingProductId!==null){let p=products.find(x=>x.id===editingProductId);if(!p)return; p.name=name;p.price=price;p.unitCost=unitCost; await saveProductRow(p);}
+  else{let p={name,price,unitCost,archived:false,lowStock:10}; await saveProductRow(p); products.push(p);}
+  resetProductForm();renderMenu();renderProducts();
+ }catch(e){console.error(e);alert('Gagal menyimpan menu: '+(e.message||e));}
 }
 function editProduct(id){if(!requireAdmin())return;let p=products.find(x=>x.id===id);if(!p)return;editingProductId=id;document.getElementById("productName").value=p.name;document.getElementById("productPrice").value=p.price;document.getElementById("productCost").value=Number(p.unitCost||0);document.getElementById("productFormTitle").textContent="Ubah Menu";document.getElementById("saveProductBtn").textContent="Simpan Perubahan";document.getElementById("cancelProductBtn").classList.remove("hidden");document.getElementById("productName").scrollIntoView({behavior:"smooth",block:"center"});}
-function archiveProduct(id){if(!requireAdmin())return;let p=products.find(x=>x.id===id);if(!p)return;if(!confirm(`Arsipkan ${p.name}? Menu tidak akan tampil di kasir.`))return;p.archived=true;saveProducts();renderMenu();renderProducts();}
-function restoreProduct(id){if(!requireAdmin())return;let p=products.find(x=>x.id===id);if(!p)return;p.archived=false;saveProducts();renderMenu();renderProducts();}
+async function archiveProduct(id){if(!requireAdmin())return;let p=products.find(x=>x.id===id);if(!p)return;if(!confirm(`Arsipkan ${p.name}? Menu tidak akan tampil di kasir.`))return;p.archived=true;try{await saveProductRow(p);}catch(e){p.archived=false;alert('Gagal arsip: '+(e.message||e));}renderMenu();renderProducts();}
+async function restoreProduct(id){if(!requireAdmin())return;let p=products.find(x=>x.id===id);if(!p)return;p.archived=false;try{await saveProductRow(p);}catch(e){p.archived=true;alert('Gagal pulihkan: '+(e.message||e));}renderMenu();renderProducts();}
 function renderMenu(){
  if(!requireAdmin())return;let active=products.filter(p=>!p.archived),archived=products.filter(p=>p.archived);
  document.getElementById("activeProductCount").textContent=active.length+" menu aktif";
@@ -424,19 +503,34 @@ function updateStockModalViewport(){let vv=window.visualViewport;if(!vv)return;d
 if(window.visualViewport){updateStockModalViewport();window.visualViewport.addEventListener("resize",updateStockModalViewport);window.visualViewport.addEventListener("scroll",updateStockModalViewport);}
 document.querySelectorAll("#stockEditModal input").forEach(el=>el.addEventListener("focus",()=>setTimeout(()=>{let card=document.querySelector("#stockEditModal .stock-modal-card");if(card){let r=el.getBoundingClientRect(),c=card.getBoundingClientRect();if(r.bottom>c.bottom-12||r.top<c.top+12)el.scrollIntoView({block:"nearest",behavior:"smooth"});}},250)));
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeStockModal();closeIngredientNote();}});
-function saveIngredientStock(){if(!currentUser)return;let x=ingredients.find(v=>v.id===editingIngredientId);if(!x)return;let qty=Number(document.getElementById("stockModalQty").value),opening=Number(document.getElementById("stockModalOpening").value),cost=Number(document.getElementById("stockModalCost").value),min=Number(document.getElementById("stockModalMin").value),unit=document.getElementById("stockModalUnit").value.trim();if(document.getElementById("stockModalQty").value.trim()===""||document.getElementById("stockModalOpening").value.trim()===""||!Number.isFinite(qty)||qty<0||!Number.isFinite(opening)||opening<0||!unit||!Number.isFinite(cost)||cost<0||!Number.isFinite(min)||min<0)return alert("Isi stok awal, stok saat ini, satuan, harga modal, dan batas minimum dengan benar.");let old=Number(x.qty||0);x.openingQty=opening;x.qty=qty;x.unit=unit;x.cost=cost;x.min=min;stockLog.unshift({date:new Date().toISOString(),product:x.name,change:qty-old,unit,note:qty>old?"Penambahan stok manual":"Pengurangan/penyesuaian stok manual",balance:qty,by:currentUser.name});saveIngredients();saveStockLog();closeStockModal();renderInventory();alert("Stok dan satuan bahan baku berhasil diperbarui.");}
-function archiveIngredient(id){if(!isAdmin())return alert("Arsipkan bahan baku hanya dapat dilakukan Owner.");let x=ingredients.find(v=>v.id===id);if(!x)return;if(!confirm(`Arsipkan ${x.name}? Riwayat dan stoknya tetap disimpan, tetapi tidak digunakan pada penjualan baru.`))return;x.archived=true;saveIngredients();renderInventory();}
-function restoreIngredient(id){if(!isAdmin())return;let x=ingredients.find(v=>v.id===id);if(!x)return;x.archived=false;saveIngredients();renderInventory();}
+async function saveIngredientStock(){if(!currentUser)return;let x=ingredients.find(v=>v.id===editingIngredientId);if(!x)return;let qty=Number(document.getElementById("stockModalQty").value),opening=Number(document.getElementById("stockModalOpening").value),cost=Number(document.getElementById("stockModalCost").value),min=Number(document.getElementById("stockModalMin").value),unit=document.getElementById("stockModalUnit").value.trim();if(document.getElementById("stockModalQty").value.trim()===""||document.getElementById("stockModalOpening").value.trim()===""||!Number.isFinite(qty)||qty<0||!Number.isFinite(opening)||opening<0||!unit||!Number.isFinite(cost)||cost<0||!Number.isFinite(min)||min<0)return alert("Isi stok awal, stok saat ini, satuan, harga modal, dan batas minimum dengan benar.");let old=Number(x.qty||0);try{ x.openingQty=opening;x.qty=qty;x.unit=unit;x.cost=cost;x.min=min; await saveIngredientRow(x); const log=await addStockLogRow({date:new Date().toISOString(),product:x.name,change:qty-old,unit,note:qty>old?"Penambahan stok manual":"Pengurangan/penyesuaian stok manual",balance:qty,by:currentUser.name}); stockLog.unshift(log); closeStockModal();renderInventory();alert("Stok dan satuan bahan baku berhasil diperbarui."); }catch(e){ console.error(e); alert('Gagal menyimpan stok: '+(e.message||e)); }}
+async function archiveIngredient(id){if(!isAdmin())return alert("Arsipkan bahan baku hanya dapat dilakukan Owner.");let x=ingredients.find(v=>v.id===id);if(!x)return;if(!confirm(`Arsipkan ${x.name}? Riwayat dan stoknya tetap disimpan, tetapi tidak digunakan pada penjualan baru.`))return;const prev=x.archived; x.archived=true; try{await saveIngredientRow(x);}catch(e){x.archived=prev; alert('Gagal arsip: '+(e.message||e));} renderInventory();}
+async function restoreIngredient(id){if(!isAdmin())return;let x=ingredients.find(v=>v.id===id);if(!x)return;const prev=x.archived; x.archived=false; try{await saveIngredientRow(x);}catch(e){x.archived=prev; alert('Gagal pulihkan: '+(e.message||e));} renderInventory();}
 function openIngredientNote(id){if(!currentUser)return;let x=ingredients.find(v=>v.id===id&&!v.archived);if(!x)return;noteIngredientId=id;document.getElementById("noteModalName").textContent=x.name;let input=document.getElementById("ingredientNoteInput");input.value=x.note||"";let owner=isAdmin();input.readOnly=!owner;input.placeholder=owner?"Tulis catatan penting bahan baku...":"Belum ada catatan untuk bahan baku ini.";document.getElementById("saveIngredientNoteButton").classList.toggle("hidden",!owner);document.getElementById("stockNoteModal").classList.remove("hidden");document.body.style.overflow="hidden";}
 function closeIngredientNote(){document.getElementById("stockNoteModal")?.classList.add("hidden");noteIngredientId=null;if(document.getElementById("stockEditModal")?.classList.contains("hidden"))document.body.style.overflow="";}
-function saveIngredientNote(){if(!isAdmin())return alert("Catatan bahan baku hanya dapat diubah oleh Owner.");let x=ingredients.find(v=>v.id===noteIngredientId);if(!x)return;x.note=document.getElementById("ingredientNoteInput").value.trim();x.noteUpdatedAt=new Date().toISOString();x.noteUpdatedBy=currentUser?.name||"Owner";saveIngredients();closeIngredientNote();renderInventory();alert("Catatan bahan baku berhasil disimpan.");}
-function applyStockForTransaction(t,reverse=false){if(t.stockApplied&&!reverse)return true;if(reverse&&!t.stockApplied)return true;let changes=[];for(const item of (t.items||[])){for(const ing of ingredients.filter(x=>!x.archived)){let per=ingredientUsagePerPortion(ing,item);if(per>0){let delta=per*Number(item.qty||0)*(reverse?1:-1);changes.push({ing,delta,item});}}}if(!reverse){for(const c of changes)if(Number(c.ing.qty||0)+c.delta< -1e-9)return alert(`Stok ${c.ing.name} tidak cukup. Tersedia ${c.ing.qty} ${c.ing.unit}; dibutuhkan ${Math.abs(c.delta)} ${c.ing.unit}.`),false;}for(const c of changes){if(c.ing.openingQty===null||c.ing.openingQty===undefined)c.ing.openingQty=Number(c.ing.qty||0);c.ing.qty=Math.max(0,Number(c.ing.qty||0)+c.delta);stockLog.unshift({date:new Date().toISOString(),product:c.ing.name,change:c.delta,unit:c.ing.unit,note:(reverse?"Pengembalian karena transaksi dibatalkan: ":"Pemakaian penjualan ")+t.id,balance:c.ing.qty,by:currentUser?.name||"Sistem"});}t.stockApplied=!reverse;saveIngredients();saveStockLog();return true;}
+async function saveIngredientNote(){if(!isAdmin())return alert("Catatan bahan baku hanya dapat diubah oleh Owner.");let x=ingredients.find(v=>v.id===noteIngredientId);if(!x)return;try{x.note=document.getElementById("ingredientNoteInput").value.trim();x.noteUpdatedAt=new Date().toISOString();x.noteUpdatedBy=currentUser?.name||"Owner"; await saveIngredientRow(x); closeIngredientNote();renderInventory();alert("Catatan bahan baku berhasil disimpan.");}catch(e){console.error(e);alert('Gagal menyimpan catatan: '+(e.message||e));}}
+async function applyStockForTransaction(t,reverse=false){if(t.stockApplied&&!reverse)return true;if(reverse&&!t.stockApplied)return true;let changes=[];for(const item of (t.items||[])){for(const ing of ingredients.filter(x=>!x.archived)){let per=ingredientUsagePerPortion(ing,item);if(per>0){let delta=per*Number(item.qty||0)*(reverse?1:-1);changes.push({ing,delta,item});}}}if(!reverse){for(const c of changes)if(Number(c.ing.qty||0)+c.delta< -1e-9)return alert(`Stok ${c.ing.name} tidak cukup. Tersedia ${c.ing.qty} ${c.ing.unit}; dibutuhkan ${Math.abs(c.delta)} ${c.ing.unit}.`),false;}
+ try{
+  for(const c of changes){
+    if(c.ing.openingQty===null||c.ing.openingQty===undefined)c.ing.openingQty=Number(c.ing.qty||0);
+    c.ing.qty=Math.max(0,Number(c.ing.qty||0)+c.delta);
+    const logRow={date:new Date().toISOString(),product:c.ing.name,change:c.delta,unit:c.ing.unit,note:(reverse?"Pengembalian karena transaksi dibatalkan: ":"Pemakaian penjualan ")+t.id,balance:c.ing.qty,by:currentUser?.name||"Sistem"};
+    const savedLog = await addStockLogRow(logRow);
+    stockLog.unshift(savedLog);
+    await saveIngredientRow(c.ing);
+  }
+  t.stockApplied=!reverse;
+  if(t.id) await updateTransactionRow(t);
+  return true;
+ }catch(e){ console.error(e); alert('Gagal memperbarui stok: '+(e.message||e)); return false; }
+}
 function renderUsers(){if(!requireAdmin())return;document.getElementById("usersTable").innerHTML=`<table><tr><th>Nama / Username</th><th>Shift</th><th>Status</th><th>Aksi</th></tr>${users.map((u,i)=>`<tr><td><b>${u.name}</b><br><span class="muted">${u.username} • ${u.role==="admin"?"Admin/Owner":"Kasir"}</span></td><td>${u.role==="admin"?"Semua":u.shift==="shift2"?"Shift 2":"Shift 1"}</td><td>${u.active===false?"Nonaktif":"Aktif"}</td><td>${u.username==="owner"?"Akun utama":`<button class="soft" onclick="toggleStaff(${i})">${u.active===false?"Aktifkan":"Nonaktifkan"}</button> <button class="soft" onclick="toggleStaffShift(${i})">Ganti Shift</button>`}</td></tr>`).join("")}</table>`}
-function addStaff(){if(!requireAdmin())return;let name=document.getElementById("newStaffName").value.trim(),username=document.getElementById("newStaffUser").value.trim(),pw=document.getElementById("newStaffPass").value,shift=document.getElementById("newStaffShift").value;if(!name||!username||pw.length<6)return alert("Isi nama, username, dan password minimal 6 karakter.");if(users.some(u=>u.username===username))return alert("Username sudah digunakan.");users.push({name,username,password:pw,role:"cashier",active:true,shift});saveUsers();document.getElementById("newStaffName").value=document.getElementById("newStaffUser").value=document.getElementById("newStaffPass").value="";renderUsers();alert("Akun petugas berhasil dibuat.")}
-function toggleStaff(i){if(!requireAdmin())return;users[i].active=users[i].active===false;saveUsers();renderUsers()}
-function toggleStaffShift(i){if(!requireAdmin())return;if(users[i].role==="admin")return;users[i].shift=users[i].shift==="shift2"?"shift1":"shift2";saveUsers();renderUsers();alert("Shift petugas diperbarui menjadi "+(users[i].shift==="shift2"?"Shift 2 (14.00–21.00)":"Shift 1 (08.00–16.00)"));}
+async function addStaff(){if(!requireAdmin())return;let name=document.getElementById("newStaffName").value.trim(),username=document.getElementById("newStaffUser").value.trim(),pw=document.getElementById("newStaffPass").value,shift=document.getElementById("newStaffShift").value;if(!name||!username||pw.length<6)return alert("Isi nama, username, dan password minimal 6 karakter.");if(users.some(u=>u.username===username))return alert("Username sudah digunakan.");try{const u={name,username,password:pw,role:"cashier",active:true,shift}; await saveUserRow(u); users.push(u); document.getElementById("newStaffName").value=document.getElementById("newStaffUser").value=document.getElementById("newStaffPass").value=""; renderUsers(); alert("Akun petugas berhasil dibuat.");}catch(e){console.error(e);alert('Gagal menambah petugas: '+(e.message||e));}}
+async function toggleStaff(i){if(!requireAdmin())return;const u=users[i]; if(!u) return; const prev=u.active!==false; u.active=!prev; try{await saveUserRow(u);}catch(e){u.active=prev; alert('Gagal mengubah status: '+(e.message||e));} renderUsers();}
+async function toggleStaffShift(i){if(!requireAdmin())return;const u=users[i]; if(!u||u.role==="admin")return; const prev=u.shift; u.shift=u.shift==="shift2"?"shift1":"shift2"; try{await saveUserRow(u); renderUsers(); alert("Shift petugas diperbarui menjadi "+(u.shift==="shift2"?"Shift 2 (14.00–21.00)":"Shift 1 (08.00–16.00)")); }catch(e){u.shift=prev; alert('Gagal mengubah shift: '+(e.message||e));}}
 function exportCSV(){if(!requireAdmin())return;let csv="ID,Tanggal,Kasir,Total,Metode\\n"+tx.filter(t=>(t.status||"Selesai")==="Selesai").map(t=>[t.id,new Date(t.date).toLocaleString("id-ID"),t.cashierName||"",t.total,t.payment].join(",")).join("\\n"),a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="laporan-kedai-coklat-007.csv";a.click();URL.revokeObjectURL(a.href)}
-function dashboard(){
+async function dashboard(){
+ await refreshOpeningCash(localDateKey());
  renderOpeningCash();
  let now=new Date(),allVisible=dashboardTransactions();
  let todayTx=allVisible.filter(t=>(t.status||"Selesai")==="Selesai"&&new Date(t.date).toDateString()===now.toDateString());
@@ -470,18 +564,21 @@ function dashboard(){
 }
 
 // ===== Fitur Premium POS v3.0 =====
-function addIngredient(){
+async function addIngredient(){
  if(!requireAdmin())return;
  const name=document.getElementById("newIngredientName").value.trim(),unit=document.getElementById("newIngredientUnit").value.trim();
  const qty=Number(document.getElementById("newIngredientQty").value),cost=Number(document.getElementById("newIngredientCost").value||0),min=Number(document.getElementById("newIngredientMin").value||0);
  if(!name||!unit||document.getElementById("newIngredientQty").value===""||qty<0||cost<0||min<0)return alert("Lengkapi nama, satuan, stok awal, dan nilai biaya dengan benar.");
  if(ingredients.some(x=>x.name.toLowerCase()===name.toLowerCase()&&!x.archived))return alert("Bahan baku dengan nama tersebut sudah tersedia.");
- const id=Math.max(0,...ingredients.map(x=>Number(x.id)||0))+1;
- ingredients.push({id,name,unit,qty,cost,min,openingQty:qty,recipe:{},archived:false,note:""});
- stockLog.unshift({date:new Date().toISOString(),product:name,change:qty,unit,note:"Pencatatan stok awal bahan baku",balance:qty,by:currentUser?.name||"Owner"});
- saveIngredients();saveStockLog();
- ["newIngredientName","newIngredientUnit","newIngredientQty","newIngredientCost","newIngredientMin"].forEach(x=>document.getElementById(x).value="");
- renderInventory();alert("Bahan baku berhasil ditambahkan.");
+ try{
+  const ing={name,unit,qty,cost,min,openingQty:qty,recipe:{},archived:false,note:""};
+  await saveIngredientRow(ing);
+  ingredients.push(ing);
+  const log=await addStockLogRow({date:new Date().toISOString(),product:name,change:qty,unit,note:"Pencatatan stok awal bahan baku",balance:qty,by:currentUser?.name||"Owner"});
+  stockLog.unshift(log);
+  ["newIngredientName","newIngredientUnit","newIngredientQty","newIngredientCost","newIngredientMin"].forEach(x=>document.getElementById(x).value="");
+  renderInventory();alert("Bahan baku berhasil ditambahkan.");
+ }catch(e){ console.error(e); alert('Gagal menambah bahan baku: '+(e.message||e)); }
 }
 function renderRecipeEditor(){
  const select=document.getElementById("recipeProduct"),wrap=document.getElementById("recipeEditor"),preview=document.getElementById("recipeCostPreview");
@@ -496,16 +593,18 @@ function renderRecipeEditor(){
  const cost=active.reduce((sum,ing)=>sum+Number(ing.recipe?.[product.id]||0)*Number(ing.cost||0),0);
  preview.textContent=`HPP saat ini: ${fmt(cost)} per porsi • Harga jual: ${fmt(product.price)} • Margin kotor: ${fmt(Number(product.price||0)-cost)}`;
 }
-function saveRecipe(){
+async function saveRecipe(){
  if(!requireAdmin())return;
  const select=document.getElementById("recipeProduct"),product=products.find(p=>String(p.id)===String(select?.value));
  if(!product)return alert("Pilih menu terlebih dahulu.");
  const inputs=[...document.querySelectorAll("[data-recipe-ing]")],next={};
  for(const input of inputs){const val=Number(input.value||0);if(!Number.isFinite(val)||val<0)return alert("Jumlah bahan resep tidak boleh negatif.");if(val>0)next[input.dataset.recipeIng]=val;}
- ingredients.forEach(ing=>{ing.recipe=ing.recipe||{};delete ing.recipe[product.id];if(next[ing.id]!==undefined)ing.recipe[product.id]=next[ing.id];});
- const hpp=ingredients.filter(x=>!x.archived).reduce((sum,ing)=>sum+Number(ing.recipe?.[product.id]||0)*Number(ing.cost||0),0);
- product.unitCost=Math.round(hpp);saveIngredients();saveProducts();renderRecipeEditor();renderMenu();
- alert(`Resep ${product.name} disimpan. HPP per porsi: ${fmt(product.unitCost)}.`);
+ try{
+  for(const ing of ingredients){ ing.recipe=ing.recipe||{}; delete ing.recipe[product.id]; if(next[ing.id]!==undefined) ing.recipe[product.id]=next[ing.id]; await saveIngredientRow(ing); }
+  const hpp=ingredients.filter(x=>!x.archived).reduce((sum,ing)=>sum+Number(ing.recipe?.[product.id]||0)*Number(ing.cost||0),0);
+  product.unitCost=Math.round(hpp); await saveProductRow(product); renderRecipeEditor();renderMenu();
+  alert(`Resep ${product.name} disimpan. HPP per porsi: ${fmt(product.unitCost)}.`);
+ }catch(e){ console.error(e); alert('Gagal menyimpan resep: '+(e.message||e)); }
 }
 function updateDashboardInsights(){
  const today=new Date(),key=localDateKey(today),yesterday=new Date(today);yesterday.setDate(yesterday.getDate()-1);const prevKey=localDateKey(yesterday);
@@ -523,6 +622,20 @@ function updateDashboardInsights(){
  if(list)list.innerHTML=low.length?low.slice(0,6).map(x=>`<div class="low-stock-item"><span><b>${x.name}</b><small class="muted" style="display:block">Batas minimum ${x.min} ${x.unit}</small></span><strong>${Number(x.qty||0).toLocaleString("id-ID")} ${x.unit}</strong></div>`).join(""):'<div class="low-stock-ok">✓ Tidak ada bahan baku yang berada di bawah batas minimum.</div>';
 }
 
+
+async function initApp(){
+  const hint=document.querySelector('.login-hint');
+  if(hint) hint.textContent='Memuat data dari database...';
+  try{
+    await loadAll();
+    if(hint) hint.textContent='Sistem Penjualan • Mode POS • Terhubung ke Supabase';
+  }catch(e){
+    console.error(e);
+    if(hint) hint.textContent='Gagal memuat database. Periksa koneksi / konfigurasi Supabase.';
+    alert('Gagal memuat data awal: '+(e.message||e));
+  }
+}
+initApp();
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
