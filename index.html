@@ -591,6 +591,10 @@ function isShiftTime(shift, d=new Date()){
   return false;
 }
 function renderShiftSessions(){
+  const panel=document.getElementById('shiftSessionPanel');
+  const isOwnerFull = currentUser && isAdmin() && currentMode!=='owner_cover';
+  if(panel) panel.style.display = isOwnerFull ? '' : 'none';
+  if(!isOwnerFull) return;
   const today=localDateKey();
   const s1=getShiftSession(today,'shift1');
   const s2=getShiftSession(today,'shift2');
