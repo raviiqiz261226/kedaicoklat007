@@ -651,7 +651,7 @@ async function closeShiftSession(shift){
   const date=localDateKey();
   const existing=getShiftSession(date,shift);
   if(!existing || existing.status!=='open') return alert('Shift ini belum dibuka.');
-  const cashStr=prompt('Masukkan kas akhir (opsional) untuk '+shiftLabel(shift)+':','');
+  const cashStr=prompt('Masukkan jumlah uang fisik di laci saat tutup (kas akhir, opsional) untuk '+shiftLabel(shift)+':','');
   if(cashStr===null) return;
   const closingCash = cashStr===''? null : Number(cashStr);
   if(closingCash!==null && (!Number.isFinite(closingCash)||closingCash<0)) return alert('Nominal kas akhir tidak valid.');
