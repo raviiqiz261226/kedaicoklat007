@@ -482,7 +482,17 @@ async function savePromoRow(p){
   else { const {data,error}=await sb.from(DB.promos).upsert(row,{onConflict:'code'}).select().single(); if(error) throw error; p.id=data.id; }
 }
 async function saveExpenses(){ /* compatibility */ }
-async function addExpenseRow(e){ const {data,error}=await sb.from(DB.expenses).insert({name:e.name,amount:Number(e.amount||0),date:e.date,by_name:e.by||null}).select().single(); if(error) throw error; return mapExpense(data); }
+async function addExpenseRow(e){
+  const base={name:e.name,amount:Number(e.amount||0),date:e.date};
+  let {data,error}=await sb.from(DB.expenses).insert({...base,by_name:e.by||null}).select().single();
+  if(error){
+    // fallback for older schema without by_name
+    const r2=await sb.from(DB.expenses).insert(base).select().single();
+    if(r2.error) throw r2.error;
+    data=r2.data;
+  }
+  return mapExpense(data);
+}
 async function deleteExpenseRow(id){ const {error}=await sb.from(DB.expenses).delete().eq('id',id); if(error) throw error; }
 async function saveStockLog(){ /* compatibility */ }
 async function addStockLogRow(x){ const {data,error}=await sb.from(DB.stock_log).insert({date:x.date,product:x.product,change:Number(x.change||0),unit:x.unit||null,note:x.note||null,balance:x.balance===undefined?null:Number(x.balance),by_name:x.by||null}).select().single(); if(error) throw error; return mapStockLog(data); }
