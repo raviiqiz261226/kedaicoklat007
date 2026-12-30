@@ -220,6 +220,21 @@ main{padding-bottom:110px}
 .recipe-line{grid-template-columns:minmax(0,1fr) 120px 64px;gap:10px;padding:10px 12px;background:#fffaf4}
 .recipe-line .muted{justify-self:end}
 @media(max-width:640px){.form-grid{grid-template-columns:1fr}.recipe-toolbar{grid-template-columns:1fr}.recipe-line{grid-template-columns:minmax(0,1fr) 88px 48px}.action-group{justify-content:flex-start}}
+
+.calendar-table{width:100%;border-collapse:separate;border-spacing:6px;table-layout:fixed;min-width:760px}
+.calendar-table th{text-align:center;padding:8px;font-size:11px;color:var(--muted);background:#f8efe3;border-radius:10px}
+.cal-cell{vertical-align:top;background:#fffdf8;border:1px solid #eee2d3;border-radius:14px;padding:8px;min-height:92px;height:92px}
+.cal-cell.cal-empty{background:#faf6ef;border-style:dashed}
+.cal-cell.cal-today{border-color:#d99536;box-shadow:0 0 0 2px #d9953622;background:#fffaf1}
+.cal-date{font-weight:900;font-size:12px;color:#6b3c20;margin-bottom:6px}
+.cal-shift{font-size:10px;line-height:1.3;padding:5px 6px;border-radius:9px;margin-top:4px;background:#f6efe7;color:#5a3a24;border:1px solid #efe3d4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal-shift.absent{background:#fdeceb;color:#b64c3d;border-color:#f3d8d4}
+.cal-shift.covered{background:#eef7f1;color:#287a5b;border-color:#dbeee3}
+.cal-shift.swapped{background:#fff6e4;color:#a7652d;border-color:#f0dfb8}
+.cal-shift.empty{background:transparent;border:1px dashed #eadfD2;color:#b8a89a}
+.cal-shift-label{font-weight:900;margin-right:4px}
+.cal-head{margin:10px 0 8px}
+@media(max-width:700px){.cal-cell{height:78px;min-height:78px;padding:6px}.cal-shift{font-size:9px;padding:4px}}
 </style></head><body>
 <section id="loginScreen" class="login-screen"><div class="login-card">
 <div class="login-logo">☕ KEDAI COKLAT 007</div><div class="login-hint">Sistem Penjualan • Mode POS • Premium Offline</div>
@@ -307,22 +322,21 @@ main{padding-bottom:110px}
 <div class="panel"><div class="panelhead"><h3>Tambah akun kasir</h3><span class="muted">Akun tetap, jadwal diatur terpisah</span></div><div class="form-grid" style="margin-top:10px"><div class="field"><label for="newStaffName">Nama petugas</label><input id="newStaffName" placeholder="Nama petugas"></div><div class="field"><label for="newStaffUser">Username</label><input id="newStaffUser" placeholder="Username"></div><div class="field"><label for="newStaffPass">Password awal</label><input id="newStaffPass" type="password" placeholder="Minimal 6 karakter"></div><div class="field"><label for="newStaffShift">Shift default (fallback)</label><select id="newStaffShift"><option value="shift1">Shift 1 • 08.00–16.00</option><option value="shift2">Shift 2 • 14.00–21.00</option></select></div></div><div class="form-actions"><button class="primary" onclick="addStaff()">Tambah Petugas</button></div></div>
 <div class="panel"><div class="panelhead"><h3>Daftar pengguna</h3><span class="muted">Akun kasir</span></div><div id="usersTable"></div></div>
 
-<div class="panel"><div class="panelhead"><h3>Jadwal Shift (Rotasi Mingguan)</h3><span class="muted">Source of truth jadwal</span></div>
-  <p class="muted" style="margin-top:0">Pola default: 2 kasir aktif bergantian setiap minggu (Minggu A: Kasir 1 Shift 1, Kasir 2 Shift 2. Minggu B: ditukar). Anda tetap bisa set manual per tanggal.</p>
+<div class="panel"><div class="panelhead"><h3>Jadwal Shift Bulanan (Rotasi)</h3><span class="muted">Kalender 1 bulan</span></div>
+  <p class="muted" style="margin-top:0">Pola default: 2 kasir aktif bergantian setiap minggu. Jadwal ditampilkan per bulan dan bisa digenerate otomatis untuk bulan berikutnya.</p>
   <div class="form-grid" style="margin-top:10px">
-    <div class="field"><label for="scheduleWeekStart">Mulai minggu (Senin)</label><input id="scheduleWeekStart" type="date"></div>
-    <div class="field" style="display:flex;align-items:end"><button class="primary" onclick="generateRotationSchedule()">Generate Rotasi 2 Minggu</button></div>
+    <div class="field"><label for="scheduleMonth">Bulan jadwal</label><input id="scheduleMonth" type="month" onchange="renderShiftSchedule()"></div>
+    <div class="field" style="display:flex;align-items:end;gap:8px;flex-wrap:wrap"><button class="primary" onclick="generateRotationSchedule()">Generate Jadwal Bulan Ini</button><button class="soft" onclick="generateNextMonthSchedule()">Generate Bulan Berikutnya</button></div>
   </div>
   <div class="form-grid" style="margin-top:10px">
     <div class="field"><label for="manualScheduleDate">Tanggal manual</label><input id="manualScheduleDate" type="date"></div>
-    <div class="field"><label for="manualScheduleShift">Shift</label><select id="manualScheduleShift"><option value="shift1">Shift 1 (08.00–16.00)</option><option value="shift2">Shift 2 (14.00–21.00)</option></select></div>
+    <div class="field"><label for="manualScheduleShift">Shift</label><select id="manualScheduleShift"><option value="shift1">Shift 1 (08.00-16.00)</option><option value="shift2">Shift 2 (14.00-21.00)</option></select></div>
     <div class="field"><label for="manualScheduleCashier">Kasir bertugas</label><select id="manualScheduleCashier"></select></div>
     <div class="field"><label for="manualScheduleNote">Catatan (opsional)</label><input id="manualScheduleNote" placeholder="Contoh: penyesuaian khusus"></div>
   </div>
-  <div class="form-actions"><button class="soft" onclick="saveManualSchedule()">Simpan Jadwal Manual</button><button class="soft" onclick="renderShiftSchedule()">Refresh Jadwal</button></div>
+  <div class="form-actions"><button class="soft" onclick="saveManualSchedule()">Simpan Jadwal Manual</button><button class="soft" onclick="renderShiftSchedule()">Refresh Kalender</button></div>
   <div id="shiftScheduleTable" style="margin-top:10px"></div>
 </div>
-
 <div class="panel"><div class="panelhead"><h3>Pengajuan / Perubahan Shift</h3><span class="muted">Tukar, sakit, izin, cuti</span></div>
   <p class="muted" style="margin-top:0">Catat pengajuan lalu Owner menyetujui. Tukar shift dan pengganti akan diterapkan ke jadwal tanggal terkait (ada log audit).</p>
   <div class="form-grid" style="margin-top:10px">
@@ -711,34 +725,64 @@ async function addAudit(action, detail, relatedDate=null){
   try{ const {data,error}=await sb.from(DB.shift_audit_logs).insert(row).select().single(); if(error) throw error; shiftAuditLogs.unshift(mapShiftAudit(data)); }catch(e){ console.warn('audit log gagal', e); }
 }
 
+
+function monthValue(dateStr){ return dateStr.slice(0,7); }
+function monthRange(monthStr){
+  const [y,m]=monthStr.split('-').map(Number);
+  const last=new Date(y,m,0).getDate();
+  return {start:monthStr+'-01', end:monthStr+'-'+String(last).padStart(2,'0'), last};
+}
 async function generateRotationSchedule(){
   if(!requireAdmin()) return;
-  const start=document.getElementById('scheduleWeekStart')?.value || weekStart(localDateKey());
+  const month = document.getElementById('scheduleMonth')?.value || monthValue(localDateKey());
+  return generateRotationForMonth(month, true);
+}
+async function generateNextMonthSchedule(){
+  if(!requireAdmin()) return;
+  const cur = document.getElementById('scheduleMonth')?.value || monthValue(localDateKey());
+  const [y,m]=cur.split('-').map(Number);
+  const next = (m===12? (y+1)+'-01' : y+'-'+String(m+1).padStart(2,'0'));
+  document.getElementById('scheduleMonth').value = next;
+  return generateRotationForMonth(next, true);
+}
+async function generateRotationForMonth(monthStr, confirmPrompt){
+  const {start,end,last}=monthRange(monthStr);
   const cashiers=activeCashiers();
-  if(cashiers.length<2) return alert('Minimal butuh 2 kasir aktif untuk rotasi mingguan.');
+  if(cashiers.length<2) return alert('Minimal butuh 2 kasir aktif untuk rotasi.');
   const c1=cashiers[0], c2=cashiers[1];
-  const idx=Math.abs(weekIndex(start));
-  // Minggu genap/ganjil bergantian
-  const even = idx % 2 === 0;
-  const week1 = {shift1:even?c1:c2, shift2:even?c2:c1};
   const rows=[];
-  for(let w=0; w<2; w++){
-    for(let d=0; d<7; d++){
-      const date=addDays(start, w*7+d);
-      const pair = (w%2===0)?week1:{shift1:week1.shift2, shift2:week1.shift1};
-      rows.push({schedule_date:date, shift:'shift1', cashier_username:pair.shift1.username, cashier_name:pair.shift1.name, status:'scheduled', source:'generated', note:`Rotasi mingguan otomatis`, created_by:currentUser?.name||'Owner'});
-      rows.push({schedule_date:date, shift:'shift2', cashier_username:pair.shift2.username, cashier_name:pair.shift2.name, status:'scheduled', source:'generated', note:`Rotasi mingguan otomatis`, created_by:currentUser?.name||'Owner'});
-    }
+  for(let day=1; day<=last; day++){
+    const date=monthStr+'-'+String(day).padStart(2,'0');
+    const idx=Math.abs(weekIndex(date));
+    const even = idx % 2 === 0;
+    const s1 = even ? c1 : c2;
+    const s2 = even ? c2 : c1;
+    rows.push({schedule_date:date, shift:'shift1', cashier_username:s1.username, cashier_name:s1.name, status:'scheduled', source:'generated', note:'Rotasi mingguan otomatis', created_by:currentUser?.name||'Owner'});
+    rows.push({schedule_date:date, shift:'shift2', cashier_username:s2.username, cashier_name:s2.name, status:'scheduled', source:'generated', note:'Rotasi mingguan otomatis', created_by:currentUser?.name||'Owner'});
   }
-  if(!confirm(`Generate jadwal rotasi 2 minggu mulai ${start}?\n\nMinggu 1: ${week1.shift1.name} (Shift 1), ${week1.shift2.name} (Shift 2)\nMinggu 2: ${week1.shift2.name} (Shift 1), ${week1.shift1.name} (Shift 2)\n\nJadwal tanggal yang sama akan diperbarui.`)) return;
+  if(confirmPrompt && !confirm('Generate jadwal rotasi bulan '+monthStr+' ('+last+' hari)?\\n\\nPola bergantian tiap minggu antara '+c1.name+' dan '+c2.name+'.\\nJadwal tanggal pada bulan ini akan diperbarui.')) return;
   try{
     const {data,error}=await sb.from(DB.shift_schedules).upsert(rows,{onConflict:'schedule_date,shift'}).select();
     if(error) throw error;
-    // merge local
     (data||[]).map(mapShiftSchedule).forEach(s=>{ const i=shiftSchedules.findIndex(x=>x.date===s.date&&x.shift===s.shift); if(i>=0) shiftSchedules[i]=s; else shiftSchedules.push(s); });
-    await addAudit('generate_schedule', `Generate rotasi 2 minggu mulai ${start}`, start);
-    renderShiftSchedule(); alert('Jadwal rotasi berhasil dibuat.');
+    await addAudit('generate_schedule', 'Generate rotasi bulan '+monthStr, start);
+    renderShiftSchedule(); if(confirmPrompt) alert('Jadwal bulan '+monthStr+' berhasil dibuat.');
   }catch(e){ console.error(e); alert('Gagal membuat jadwal: '+(e.message||e)); }
+}
+
+let _autoNextMonthDone=false;
+function ensureNextMonthAuto(){
+  if(_autoNextMonthDone) return;
+  const now=localDateKey();
+  const [y,m]=now.slice(0,7).split('-').map(Number);
+  const next = (m===12? (y+1)+'-01' : y+'-'+String(m+1).padStart(2,'0'));
+  const {start,end}=monthRange(next);
+  const hasNext = shiftSchedules.some(s=>s.date>=start && s.date<=end);
+  const hasCurrent = shiftSchedules.some(s=>s.date.startsWith(now.slice(0,7)));
+  if(hasCurrent && !hasNext && activeCashiers().length>=2 && currentUser && isAdmin()){
+    _autoNextMonthDone=true;
+    generateRotationForMonth(next, false).catch(err=>{ _autoNextMonthDone=false; console.error(err); });
+  }
 }
 
 async function saveManualSchedule(){
@@ -829,19 +873,43 @@ async function rejectShiftRequest(id){
   try{ const {data,error}=await sb.from(DB.shift_requests).update({status:'rejected',approved_by:currentUser?.name||'Owner',approved_at:new Date().toISOString(),reason:(req.reason?req.reason+' | ':'') + (reason?`Ditolak: ${reason}`:'Ditolak')}).eq('id',req.id).select().single(); if(error) throw error; Object.assign(req,mapShiftRequest(data)); await addAudit('reject_request', `Pengajuan ${req.type} ${req.requesterName} ditolak. ${reason}`.trim(), req.date); renderShiftRequests(); }catch(e){ console.error(e); alert('Gagal menolak: '+(e.message||e)); }
 }
 
+
 function renderShiftSchedule(){
   const wrap=document.getElementById('shiftScheduleTable'); if(!wrap) return;
-  const startInput=document.getElementById('scheduleWeekStart'); if(startInput && !startInput.value) startInput.value=weekStart(localDateKey());
+  const monthInput=document.getElementById('scheduleMonth'); if(monthInput && !monthInput.value) monthInput.value=monthValue(localDateKey());
   const reqDate=document.getElementById('reqDate'); if(reqDate && !reqDate.value) reqDate.value=localDateKey();
   const manualDate=document.getElementById('manualScheduleDate'); if(manualDate && !manualDate.value) manualDate.value=localDateKey();
-  const start=document.getElementById('scheduleWeekStart')?.value || weekStart(localDateKey());
-  const days=[...Array(7)].map((_,i)=>addDays(start,i));
-  const rows=days.map(d=>{ const slots=getScheduleForDate(d); const s1=slots.find(s=>s.shift==='shift1'); const s2=slots.find(s=>s.shift==='shift2'); const badge=s=>!s?'<span class="muted">Belum dijadwalkan</span>':'<b>'+(s.cashierName||s.cashierUsername)+'</b><br><small class="muted">'+s.status+(s.note?' • '+s.note:'')+'</small>'; return '<tr><td>'+d+'</td><td>'+badge(s1)+'</td><td>'+badge(s2)+'</td></tr>'; }).join('');
-  wrap.innerHTML='<div class="table-wrap"><table class="menu-table"><tr><th>Tanggal</th><th>Shift 1 (08.00-16.00)</th><th>Shift 2 (14.00-21.00)</th></tr>'+rows+'</table></div>';
+  const month=monthInput?.value || monthValue(localDateKey());
+  const {start,end,last}=monthRange(month);
+  const [y,m]=month.split('-').map(Number);
+  const firstDay=new Date(y,m-1,1);
+  // Monday-based index
+  let offset=firstDay.getDay(); offset = (offset===0?6:offset-1);
+  const daysInMonth=last;
+  const cells=[];
+  for(let i=0;i<offset;i++) cells.push(null);
+  for(let d=1; d<=daysInMonth; d++) cells.push(month+'-'+String(d).padStart(2,'0'));
+  while(cells.length%7!==0) cells.push(null);
+  const monthName=new Date(y,m-1,1).toLocaleDateString('id-ID',{month:'long',year:'numeric'});
+  const rows=[];
+  for(let i=0;i<cells.length;i+=7){
+    const week=cells.slice(i,i+7).map(dateStr=>{
+      if(!dateStr) return '<td class="cal-cell cal-empty"></td>';
+      const slots=getScheduleForDate(dateStr);
+      const s1=slots.find(s=>s.shift==='shift1');
+      const s2=slots.find(s=>s.shift==='shift2');
+      const isToday=dateStr===localDateKey();
+      const badge=s=>!s?'<div class="cal-shift empty">-</div>':'<div class="cal-shift '+(s.status||'scheduled')+'"><span class="cal-shift-label">S'+(s.shift==='shift1'?'1':'2')+'</span> '+(s.cashierName||s.cashierUsername)+'</div>';
+      return '<td class="cal-cell'+(isToday?' cal-today':'')+'"><div class="cal-date">'+Number(dateStr.slice(-2))+'</div>'+badge(s1)+badge(s2)+'</td>';
+    }).join('');
+    rows.push('<tr>'+week+'</tr>');
+  }
+  wrap.innerHTML='<div class="cal-head"><div><b>'+monthName+'</b><div class="muted">Rotasi mingguan otomatis • S1 = 08.00-16.00 • S2 = 14.00-21.00</div></div></div><div class="table-wrap"><table class="calendar-table"><thead><tr><th>Sen</th><th>Sel</th><th>Rab</th><th>Kam</th><th>Jum</th><th>Sab</th><th>Min</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
   const cashierSel=document.getElementById('manualScheduleCashier'); if(cashierSel){ const val=cashierSel.value; cashierSel.innerHTML=activeCashiers().map(u=>'<option value="'+u.username+'">'+u.name+' ('+u.username+')</option>').join(''); if(val) cashierSel.value=val; }
   const reqSel=document.getElementById('reqRequester'); if(reqSel){ const v=reqSel.value; reqSel.innerHTML=activeCashiers().map(u=>'<option value="'+u.username+'">'+u.name+'</option>').join(''); if(v) reqSel.value=v; }
   const targetSel=document.getElementById('reqTarget'); if(targetSel){ const v=targetSel.value; targetSel.innerHTML='<option value="">-</option>'+activeCashiers().map(u=>'<option value="'+u.username+'">'+u.name+'</option>').join(''); if(v) targetSel.value=v; }
   const repSel=document.getElementById('reqReplacement'); if(repSel){ const v=repSel.value; repSel.innerHTML='<option value="">(Tanpa pengganti)</option>'+users.filter(u=>u.role==='cashier').map(u=>'<option value="'+u.username+'">'+u.name+'</option>').join(''); if(v) repSel.value=v; }
+  ensureNextMonthAuto();
 }
 function renderShiftRequests(){
   const wrap=document.getElementById('shiftRequestTable'); if(!wrap) return;
