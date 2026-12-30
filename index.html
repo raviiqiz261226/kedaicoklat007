@@ -225,7 +225,7 @@ main{padding-bottom:110px}
 <div class="login-logo">☕ KEDAI COKLAT 007</div><div class="login-hint">Sistem Penjualan • Mode POS • Premium Offline</div>
 <label for="loginUsername">Username</label><input id="loginUsername" autocomplete="username" placeholder="Masukkan username">
 <label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" placeholder="Masukkan password">
-<div class="login-shift" id="loginShiftWrap"><label for="loginShift">Pilih shift bertugas</label><select id="loginShift"><option value="shift1">Shift 1 • 08.00–16.00 WIB</option><option value="shift2">Shift 2 • 14.00–21.00 WIB</option></select><small>Pilihan ini berlaku untuk sesi login kasir saat ini.</small></div>
+<div class="login-shift" id="loginShiftWrap"><label for="loginShift">Shift bertugas hari ini</label><select id="loginShift"><option value="shift1">Shift 1 • 08.00–16.00 WIB</option><option value="shift2">Shift 2 • 14.00–21.00 WIB</option></select><small id="loginShiftHint">Shift akan mengikuti jadwal hari ini. Jika belum ada jadwal, pilih shift manual.</small></div>
 <button class="primary" onclick="login()">Masuk</button><div id="loginError" class="role-note" style="color:#b64c3d;text-align:center"></div>
 <div class="role-note"><b>Akun demo pemilik:</b> owner / owner123<br><b>Akun demo kasir:</b> kasir / kasir123<br><span style="color:#b64c3d">Khusus uji coba lokal. Jangan gunakan akun ini untuk operasional sungguhan.</span></div>
 </div></section><div id="appShell" class="hidden">
@@ -302,9 +302,42 @@ main{padding-bottom:110px}
 <div class="panel"><div class="panelhead"><h3>Arsip Menu</h3><div style="display:flex;gap:8px;align-items:center"><span class="muted">Tidak tampil di kasir</span><button class="soft" id="toggleArchivedMenuBtn" onclick="togglePanel('archivedMenuBody','toggleArchivedMenuBtn')">Tutup</button></div></div><div id="archivedMenuBody"><div id="archivedMenuTable"></div></div></div></section>
 
 <section id="inventory" class="hidden"><div class="greet"><h2>Stock Opname</h2><p>Kelola persediaan bahan baku kedai, bukan stok per menu.</p></div><div class="stats"><div class="stat"><small>Bahan baku aktif</small><b id="stockTracked">0</b></div><div class="stat"><small>Bahan baku dengan stok</small><b id="stockAvailable">0</b></div></div><div class="panel"><div class="panelhead"><h3>Tambah Bahan Baku</h3><button class="soft" id="toggleAddIngredientBtn" onclick="togglePanel('addIngredientBody','toggleAddIngredientBtn')">Tutup</button></div><div id="addIngredientBody"><p class="muted">Daftarkan bahan baru, termasuk satuan sachet, gram, kilogram, ml, atau pcs.</p><div class="form-grid" style="margin-top:10px"><div class="field"><label for="newIngredientName">Nama bahan baku</label><input id="newIngredientName" placeholder="Contoh: Gula pasir"></div><div class="field"><label for="newIngredientUnit">Satuan</label><input id="newIngredientUnit" placeholder="kg, gram, ml, pcs"></div><div class="field"><label for="newIngredientQty">Stok fisik awal</label><input id="newIngredientQty" type="number" min="0" step="any" placeholder="0"></div><div class="field"><label for="newIngredientCost">Harga modal / satuan (Rp)</label><input id="newIngredientCost" type="number" min="0" step="any" placeholder="0"></div><div class="field"><label for="newIngredientMin">Batas minimum stok</label><input id="newIngredientMin" type="number" min="0" step="any" placeholder="Contoh: 10"></div></div><div class="form-actions"><button class="primary" onclick="addIngredient()">＋ Tambah Bahan Baku</button></div></div></div><div class="panel"><div class="panelhead"><h3>Daftar Bahan Baku</h3><button class="soft" id="toggleInventoryButton" onclick="toggleInventoryTable()">Buka</button></div><p class="muted">Ubah stok dan tambahkan catatan bahan baku.</p><div id="inventoryTable" class="stock-table-wrap hidden"></div><div class="pagination" id="inventoryPagination"></div></div><div class="panel"><div class="panelhead"><h3>Riwayat Perubahan Bahan Baku</h3><button class="soft" id="toggleStockHistoryButton" onclick="toggleStockHistoryTable()">Buka</button></div><p class="muted">Stok awal buka kedai dipisahkan dari seluruh penambahan, pengurangan penjualan, dan penyesuaian.</p><div id="stockHistory" class="hidden"></div><div class="pagination" id="stockHistoryPagination"></div></div><div id="stockEditModal" class="stock-modal hidden" onclick="if(event.target===this)closeStockModal()"><div class="stock-modal-card"><h3>Ubah Stok Bahan Baku</h3><div class="muted" id="stockModalName"></div><label for="stockModalOpening">Stok awal saat buka kedai (dipertahankan)</label><input id="stockModalOpening" type="number" min="0" step="any" placeholder="Stok awal buka kedai"><label for="stockModalQty">Jumlah stok saat ini</label><input id="stockModalQty" type="number" min="0" step="any" placeholder="Masukkan jumlah stok"><label for="stockModalUnit">Satuan (dapat diubah)</label><input id="stockModalUnit" placeholder="Contoh: kg, gram, ml, pcs"><label for="stockModalCost">Harga modal per satuan (Rp)</label><input id="stockModalCost" type="number" min="0" placeholder="Harga modal"><label for="stockModalMin">Batas minimum stok</label><input id="stockModalMin" type="number" min="0" placeholder="Batas minimum"><div class="stock-modal-actions"><button class="soft" onclick="closeStockModal()">Batal</button><button class="primary" onclick="saveIngredientStock()">Simpan</button></div></div></div><div id="stockNoteModal" class="stock-modal hidden" onclick="if(event.target===this)closeIngredientNote()"><div class="stock-modal-card"><h3>Catatan Bahan Baku</h3><div class="muted" id="noteModalName"></div><p class="muted">Tuliskan informasi penting, misalnya merek, pemasok, kualitas, atau instruksi penyimpanan bahan baku.</p><textarea id="ingredientNoteInput" rows="7" maxlength="2000" placeholder="Tulis catatan penting bahan baku..."></textarea><div class="stock-modal-actions"><button class="soft" onclick="closeIngredientNote()">Tutup</button><button id="saveIngredientNoteButton" class="primary" onclick="saveIngredientNote()">Simpan Catatan</button></div></div></div></section>
-<section id="users" class="hidden"><div class="greet"><h2>Pengguna & Petugas</h2><p>Kelola akun petugas shift/kasir.</p></div>
-<div class="panel"><h3>Tambah akun kasir</h3><label class="muted">Nama petugas</label><input id="newStaffName" placeholder="Nama petugas"><label class="muted">Username</label><input id="newStaffUser" placeholder="Username"><label class="muted">Password awal</label><input id="newStaffPass" type="password" placeholder="Minimal 6 karakter"><label class="muted">Penempatan shift</label><select id="newStaffShift"><option value="shift1">Shift 1 • 08.00–16.00</option><option value="shift2">Shift 2 • 14.00–21.00</option></select><button class="primary" style="width:100%;margin-top:10px" onclick="addStaff()">Tambah Petugas</button></div>
-<div class="panel"><h3>Daftar pengguna</h3><div id="usersTable"></div></div></section>
+<section id="users" class="hidden"><div class="greet"><h2>Pengguna & Petugas</h2><p>Kelola akun, jadwal shift bergantian, tukar shift, izin/sakit/cuti, dan audit.</p></div>
+<div class="panel"><div class="panelhead"><h3>Tambah akun kasir</h3><span class="muted">Akun tetap, jadwal diatur terpisah</span></div><div class="form-grid" style="margin-top:10px"><div class="field"><label for="newStaffName">Nama petugas</label><input id="newStaffName" placeholder="Nama petugas"></div><div class="field"><label for="newStaffUser">Username</label><input id="newStaffUser" placeholder="Username"></div><div class="field"><label for="newStaffPass">Password awal</label><input id="newStaffPass" type="password" placeholder="Minimal 6 karakter"></div><div class="field"><label for="newStaffShift">Shift default (fallback)</label><select id="newStaffShift"><option value="shift1">Shift 1 • 08.00–16.00</option><option value="shift2">Shift 2 • 14.00–21.00</option></select></div></div><div class="form-actions"><button class="primary" onclick="addStaff()">Tambah Petugas</button></div></div>
+<div class="panel"><div class="panelhead"><h3>Daftar pengguna</h3><span class="muted">Akun kasir</span></div><div id="usersTable"></div></div>
+
+<div class="panel"><div class="panelhead"><h3>Jadwal Shift (Rotasi Mingguan)</h3><span class="muted">Source of truth jadwal</span></div>
+  <p class="muted" style="margin-top:0">Pola default: 2 kasir aktif bergantian setiap minggu (Minggu A: Kasir 1 Shift 1, Kasir 2 Shift 2. Minggu B: ditukar). Anda tetap bisa set manual per tanggal.</p>
+  <div class="form-grid" style="margin-top:10px">
+    <div class="field"><label for="scheduleWeekStart">Mulai minggu (Senin)</label><input id="scheduleWeekStart" type="date"></div>
+    <div class="field" style="display:flex;align-items:end"><button class="primary" onclick="generateRotationSchedule()">Generate Rotasi 2 Minggu</button></div>
+  </div>
+  <div class="form-grid" style="margin-top:10px">
+    <div class="field"><label for="manualScheduleDate">Tanggal manual</label><input id="manualScheduleDate" type="date"></div>
+    <div class="field"><label for="manualScheduleShift">Shift</label><select id="manualScheduleShift"><option value="shift1">Shift 1 (08.00–16.00)</option><option value="shift2">Shift 2 (14.00–21.00)</option></select></div>
+    <div class="field"><label for="manualScheduleCashier">Kasir bertugas</label><select id="manualScheduleCashier"></select></div>
+    <div class="field"><label for="manualScheduleNote">Catatan (opsional)</label><input id="manualScheduleNote" placeholder="Contoh: penyesuaian khusus"></div>
+  </div>
+  <div class="form-actions"><button class="soft" onclick="saveManualSchedule()">Simpan Jadwal Manual</button><button class="soft" onclick="renderShiftSchedule()">Refresh Jadwal</button></div>
+  <div id="shiftScheduleTable" style="margin-top:10px"></div>
+</div>
+
+<div class="panel"><div class="panelhead"><h3>Pengajuan / Perubahan Shift</h3><span class="muted">Tukar, sakit, izin, cuti</span></div>
+  <p class="muted" style="margin-top:0">Catat pengajuan lalu Owner menyetujui. Tukar shift dan pengganti akan diterapkan ke jadwal tanggal terkait (ada log audit).</p>
+  <div class="form-grid" style="margin-top:10px">
+    <div class="field"><label for="reqDate">Tanggal</label><input id="reqDate" type="date"></div>
+    <div class="field"><label for="reqType">Jenis</label><select id="reqType"><option value="swap">Tukar Shift</option><option value="sick">Sakit</option><option value="permission">Izin</option><option value="leave">Cuti</option></select></div>
+    <div class="field"><label for="reqRequester">Kasir pemohon</label><select id="reqRequester"></select></div>
+    <div class="field"><label for="reqTarget">Tukar dengan (untuk tukar shift)</label><select id="reqTarget"></select></div>
+    <div class="field"><label for="reqReplacement">Pengganti (jika sakit/izin/cuti)</label><select id="reqReplacement"></select></div>
+    <div class="field"><label for="reqReason">Alasan / catatan</label><input id="reqReason" placeholder="Contoh: sakit, urusan keluarga, tukar jadwal"></div>
+  </div>
+  <div class="form-actions"><button class="primary" onclick="submitShiftRequest()">Simpan Pengajuan</button></div>
+  <div id="shiftRequestTable" style="margin-top:10px"></div>
+</div>
+
+<div class="panel"><div class="panelhead"><h3>Log Audit Shift</h3><span class="muted">Riwayat perubahan</span></div><div id="shiftAuditTable"></div></div>
+</section>
 <section id="receipt" class="hidden">
   <div class="greet"><h2>Struk Transaksi</h2><p>Transaksi berhasil disimpan. Berikut rincian pembayaran Anda.</p></div>
   <div class="receipt-wrap">
@@ -325,7 +358,7 @@ main{padding-bottom:110px}
 const SUPABASE_URL = window.SUPABASE_URL || "";
 const SUPABASE_ANON_KEY = window.SUPABASE_ANON_KEY || "";
 const sb = (window.supabase && SUPABASE_URL && SUPABASE_ANON_KEY) ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
-const DB = { products:'products', ingredients:'ingredients', users:'users', promos:'promos', transactions:'transactions', transaction_items:'transaction_items', expenses:'expenses', stock_log:'stock_log', opening_cash:'opening_cash' };
+const DB = { products:'products', ingredients:'ingredients', users:'users', promos:'promos', transactions:'transactions', transaction_items:'transaction_items', expenses:'expenses', stock_log:'stock_log', opening_cash:'opening_cash', shift_schedules:'shift_schedules', shift_requests:'shift_requests', shift_audit_logs:'shift_audit_logs' };
 function dbErr(err, fallback){ if(err){ console.error(err); alert('Gagal terhubung ke database: '+(err.message||err)); } return fallback; }
 async function dbSelect(table, queryBuilder){ if(!sb) return []; let q = sb.from(table).select('*'); if(queryBuilder) q = queryBuilder(q); const {data,error}=await q; if(error) return dbErr(error, []); return data||[]; }
 async function dbInsert(table, rows){ const {data,error}=await sb.from(table).insert(rows).select(); if(error){ dbErr(error); throw error; } return data; }
@@ -340,6 +373,9 @@ let tx=[],cart={},category="Semua",activePromo=null;
 let promos=[];
 let expenses=[],stockLog=[];
 let ingredients=[];
+let shiftSchedules=[];
+let shiftRequests=[];
+let shiftAuditLogs=[];
 function getMenuCats(){ return ["Semua", ...Array.from(new Set(products.filter(p=>!p.archived).map(p=>(p.category||'Lainnya').trim()||'Lainnya'))).sort((a,b)=>a.localeCompare(b,'id'))]; }
 let users=[];
 let currentUser=null,currentShift=null;
@@ -351,10 +387,13 @@ function mapPromo(r){ return {id:r.id, code:r.code, productId:r.product_id ?? 'a
 function mapExpense(r){ return {id:r.id, name:r.name, amount:Number(r.amount||0), date:r.date, by:r.by_name||''}; }
 function mapStockLog(r){ return {id:r.id, date:r.date, product:r.product, change:Number(r.change||0), unit:r.unit||'', note:r.note||'', balance:r.balance===null||r.balance===undefined?undefined:Number(r.balance), by:r.by_name||''}; }
 function mapTx(r, items){ return {id:r.id, date:r.date, cashierUsername:r.cashier_username, cashierName:r.cashier_name, shift:r.shift, subtotal:Number(r.subtotal||0), discount:Number(r.discount||0), promoCode:r.promo_code||'', status:r.status||'Selesai', items:(items||[]).map(i=>({productId:i.product_id, name:i.name, price:Number(i.price||0), unitCost:Number(i.unit_cost||0), qty:Number(i.qty||0)})), total:Number(r.total||0), payment:r.payment, cash:Number(r.cash||0), change:Number(r.change||0), paymentStatus:r.payment_status||'PAID', stockApplied:!!r.stock_applied}; }
+function mapShiftSchedule(r){ return {id:r.id, date:r.schedule_date, shift:r.shift, cashierUsername:r.cashier_username, cashierName:r.cashier_name, status:r.status||'scheduled', source:r.source||'generated', note:r.note||'', createdBy:r.created_by||''}; }
+function mapShiftRequest(r){ return {id:r.id, date:r.request_date, type:r.type, requesterUsername:r.requester_username, requesterName:r.requester_name, requesterShift:r.requester_shift||'', targetUsername:r.target_username||'', targetName:r.target_name||'', targetShift:r.target_shift||'', replacementUsername:r.replacement_username||'', replacementName:r.replacement_name||'', reason:r.reason||'', status:r.status||'pending', approvedBy:r.approved_by||'', approvedAt:r.approved_at||null, createdBy:r.created_by||'', createdAt:r.created_at}; }
+function mapShiftAudit(r){ return {id:r.id, createdAt:r.created_at, actorName:r.actor_name||'', action:r.action||'', detail:r.detail||'', relatedDate:r.related_date||null}; }
 
 async function loadAll(){
   if(!sb){ alert('Konfigurasi Supabase belum diisi. Periksa config.js'); return; }
-  const [pRes,iRes,uRes,prRes,eRes,sRes,tRes,tiRes,ocRes] = await Promise.all([
+  const [pRes,iRes,uRes,prRes,eRes,sRes,tRes,tiRes,ocRes,ssRes,srRes,saRes] = await Promise.all([
     sb.from(DB.products).select('*').order('id'),
     sb.from(DB.ingredients).select('*').order('id'),
     sb.from(DB.users).select('*').order('id'),
@@ -363,7 +402,10 @@ async function loadAll(){
     sb.from(DB.stock_log).select('*').order('date',{ascending:false}).order('id',{ascending:false}),
     sb.from(DB.transactions).select('*').order('date',{ascending:false}),
     sb.from(DB.transaction_items).select('*'),
-    sb.from(DB.opening_cash).select('*')
+    sb.from(DB.opening_cash).select('*'),
+    sb.from(DB.shift_schedules).select('*').order('schedule_date',{ascending:true}).order('shift',{ascending:true}),
+    sb.from(DB.shift_requests).select('*').order('created_at',{ascending:false}).limit(200),
+    sb.from(DB.shift_audit_logs).select('*').order('created_at',{ascending:false}).limit(200)
   ]);
   const err = [pRes,iRes,uRes,prRes,eRes,sRes,tRes,tiRes,ocRes].find(r=>r.error)?.error;
   if(err){ console.error(err); alert('Gagal memuat data dari Supabase: '+err.message+'\\n\\nPastikan query tabel sudah dijalankan di Supabase SQL Editor.'); }
@@ -379,6 +421,10 @@ async function loadAll(){
   openingCashCache = {};
   (ocRes.data||[]).forEach(r=>{ openingCashCache[r.date] = {date:r.date,amount:Number(r.amount||0),by:r.by_name,at:r.recorded_at,backfilled:!!r.backfilled,previousAmount:r.previous_amount===null?null:Number(r.previous_amount)}; });
   openingCashToday = openingCashCache[localDateKey()] || null;
+  shiftSchedules = ssRes.error ? [] : (ssRes.data||[]).map(mapShiftSchedule);
+  shiftRequests = srRes.error ? [] : (srRes.data||[]).map(mapShiftRequest);
+  shiftAuditLogs = saRes.error ? [] : (saRes.data||[]).map(mapShiftAudit);
+  if(ssRes.error||srRes.error||saRes.error) console.warn('Shift tables not ready', ssRes.error||srRes.error||saRes.error);
 }
 
 async function saveProductRow(p){
@@ -426,10 +472,30 @@ function getOpeningCash(){ return openingCashToday && openingCashToday.date===lo
 function getOpeningCashForDate(day){ return openingCashCache[day] || null; }
 function renderOpeningCash(){let panel=document.getElementById("openingCashPanel");if(!panel)return;let entry=getOpeningCash(),controls=document.getElementById("openingCashControls"),status=document.getElementById("openingCashStatus"),help=document.getElementById("openingCashHelp"),meta=document.getElementById("openingCashMeta");let hasTodayTx=tx.some(t=>localDateKey(new Date(t.date))===localDateKey()&&(t.status||"Selesai")!=="Dibatalkan");if(entry){status.textContent="Sudah dicatat";status.style.background="#e4f2e9";status.style.color="#26764c";help.textContent="Kas awal dapat diperbarui kapan saja. Nilainya dicatat terpisah dari omzet penjualan.";}else{status.textContent="Belum diisi";status.style.background="#fff0df";status.style.color="#9b571f";help.textContent=hasTodayTx?"Ada transaksi uji coba hari ini. Anda tetap dapat memasukkan kas awal sekarang; tandai sebagai input susulan untuk menjaga kejelasan laporan.":"Masukkan uang tunai yang tersedia di laci kas pada awal operasional hari ini.";}controls.innerHTML=`<input id="openingCashAmount" type="number" min="0" inputmode="numeric" value="${entry?Number(entry.amount):''}" placeholder="Jumlah kas awal (Rp)"><button class="primary" onclick="saveOpeningCash()">${entry?"Perbarui Kas Awal":"Simpan Kas Awal"}</button>`;meta.textContent=entry?`Terakhir dicatat oleh ${entry.by||"Petugas"} • ${new Date(entry.at).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"})}${entry.backfilled?" • Input susulan setelah transaksi uji coba":""}`:(hasTodayTx?"Catatan: input ini dibuat setelah transaksi hari ini, bukan saldo pembukaan historis yang terverifikasi.":"Kas awal bukan omzet dan tidak menambah penjualan.");}
 async function saveOpeningCash(){if(!currentUser)return;if(!isAdmin())return alert("Hanya Owner yang dapat mencatat atau mengubah kas awal.");let field=document.getElementById("openingCashAmount"),amount=Number(field?.value);if(!field||field.value.trim()===""||!Number.isFinite(amount)||amount<0)return alert("Masukkan jumlah kas awal yang valid (nol atau lebih).");let previous=getOpeningCash(),hasTodayTx=tx.some(t=>localDateKey(new Date(t.date))===localDateKey()&&(t.status||"Selesai")!=="Dibatalkan");if(hasTodayTx&&!previous&&!confirm("Transaksi uji coba sudah ada hari ini. Kas awal akan dicatat sebagai INPUT SUSULAN dan tidak mengubah transaksi lama. Lanjutkan?"))return;let entry={date:localDateKey(),amount,by:currentUser.name,at:new Date().toISOString(),backfilled:!!(hasTodayTx||previous?.backfilled),previousAmount:previous?previous.amount:null};try{await upsertOpeningCashRow(entry);openingCashToday=entry;renderOpeningCash();alert("Kas awal berhasil disimpan. Nilai ini tetap terpisah dari omzet penjualan.");}catch(e){console.error(e);alert("Gagal menyimpan kas awal: "+(e.message||e));}}
-function login(){let u=document.getElementById("loginUsername").value.trim(),pw=document.getElementById("loginPassword").value,found=users.find(x=>x.username===u&&x.password===pw&&x.active!==false);if(!found){document.getElementById("loginError").textContent="Username atau password salah, atau akun tidak aktif.";return}currentUser=found;currentShift=found.role==="admin"?null:document.getElementById("loginShift").value;document.getElementById("loginError").textContent="";document.getElementById("loginScreen").classList.add("hidden");document.getElementById("appShell").classList.remove("hidden");let role=found.role==="admin"?"Admin/Owner":("Kasir • "+(currentShift==="shift2"?"Shift 2 (14.00–21.00)":"Shift 1 (08.00–16.00)"));document.getElementById("signedInAs").textContent=" • "+found.name+" ("+role+")";renderNav();paymentChanged();go("dashboard");}
+async function login(){let u=document.getElementById("loginUsername").value.trim(),pw=document.getElementById("loginPassword").value,found=users.find(x=>x.username===u&&x.password===pw&&x.active!==false);if(!found){document.getElementById("loginError").textContent="Username atau password salah, atau akun tidak aktif.";return}currentUser=found;if(found.role==="admin"){ currentShift=null; } else { const today=localDateKey(); const sch=getScheduleForCashier(today, found.username); const picked=document.getElementById("loginShift").value; if(sch){ currentShift=sch.shift; if(picked!==sch.shift){ const ok=confirm(`Jadwal hari ini Anda adalah ${shiftLabel(sch.shift)}.
+Anda memilih ${shiftLabel(picked)}.
+
+Lanjutkan sebagai override darurat? (akan dicatat di log)`); if(!ok) return; const reason=prompt('Alasan override shift darurat:','Darurat operasional')||'Darurat operasional'; currentShift=picked; await addAudit('login_override', `${found.name} login override ke ${shiftLabel(picked)} (jadwal: ${shiftLabel(sch.shift)}). Alasan: ${reason}`, today); } } else { currentShift=picked || found.shift || 'shift1'; } }document.getElementById("loginError").textContent="";document.getElementById("loginScreen").classList.add("hidden");document.getElementById("appShell").classList.remove("hidden");let role=found.role==="admin"?"Admin/Owner":("Kasir • "+(currentShift==="shift2"?"Shift 2 (14.00–21.00)":"Shift 1 (08.00–16.00)"));document.getElementById("signedInAs").textContent=" • "+found.name+" ("+role+")";renderNav();paymentChanged();go("dashboard");}
 function logout(){currentUser=null;currentShift=null;cart={};document.getElementById("appShell").classList.add("hidden");document.getElementById("loginScreen").classList.remove("hidden");document.getElementById("loginPassword").value=""}
 
-document.getElementById("loginUsername").addEventListener("input",()=>{let u=document.getElementById("loginUsername").value.trim(),candidate=users.find(x=>x.username===u);document.getElementById("loginShiftWrap").style.display=candidate&&candidate.role==="admin"?"none":"block";});
+function refreshLoginShiftHint(){
+  let u=document.getElementById("loginUsername").value.trim(),candidate=users.find(x=>x.username===u);
+  const wrap=document.getElementById("loginShiftWrap"), hint=document.getElementById("loginShiftHint"), sel=document.getElementById("loginShift");
+  wrap.style.display=candidate&&candidate.role==="admin"?"none":"block";
+  if(!candidate||candidate.role==='admin'){ if(hint) hint.textContent=''; return; }
+  const today=localDateKey();
+  const sch=getScheduleForCashier(today, candidate.username);
+  if(sch){
+    sel.value=sch.shift;
+    hint.textContent=`Jadwal hari ini: ${shiftLabel(sch.shift)} (${sch.status}). Sistem mengikuti jadwal.`;
+    hint.style.color='#287a52';
+  } else {
+    sel.value=candidate.shift||'shift1';
+    hint.textContent='Belum ada jadwal hari ini. Pilih shift manual (fallback). Owner disarankan membuat jadwal.';
+    hint.style.color='#8b6a3d';
+  }
+}
+document.getElementById("loginUsername").addEventListener("input",refreshLoginShiftHint);
 function isAdmin(){return !!currentUser&&currentUser.role==="admin"} function requireAdmin(){if(!isAdmin()){alert("Akses dibatasi. Hanya Owner yang dapat membuka pengaturan ini.");go("dashboard");return false}return true}
 function renderNav(){let items=[["dashboard","⌂","Beranda"],["cashier","▣","Kasir"],["history","◷","Riwayat"],["reports","▤","Laporan"]];items.push(["inventory","▦","Stok"]);if(isAdmin())items.push(["menu","☕","Menu"],["users","♙","Petugas"]);items.push(["logout","↪","Keluar"]);document.getElementById("mainNav").innerHTML=items.map(([id,ic,label])=>`<button onclick="${id==="logout"?"logout()":`go('${id}',this)`}"><span>${ic}</span>${label}</button>`).join("")}
 async function go(id,btn){if(document.getElementById("stockEditModal")&&!document.getElementById("stockEditModal").classList.contains("hidden"))closeStockModal();if(document.getElementById("cartFab"))document.getElementById("cartFab").classList.add("hidden");if(["menu","users"].includes(id)&&!requireAdmin())return;if(id==="inventory"&&!currentUser)return;document.querySelectorAll("main>section").forEach(s=>s.classList.add("hidden"));document.getElementById(id).classList.remove("hidden");document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));if(btn)btn.classList.add("active");if(id==="dashboard")await dashboard();if(id==="cashier"){renderProducts();renderCart()}if(id==="history"){historyPage=1;renderHistory();}if(id==="reports")await renderReports();if(id==="menu"){resetProductForm();renderMenu();renderPromoAdmin();renderRecipeEditor();}if(id==="users")renderUsers();if(id==="inventory")renderInventory()}
@@ -620,7 +686,160 @@ async function applyStockForTransaction(t,reverse=false){if(t.stockApplied&&!rev
   return true;
  }catch(e){ console.error(e); alert('Gagal memperbarui stok: '+(e.message||e)); return false; }
 }
-function renderUsers(){if(!requireAdmin())return;document.getElementById("usersTable").innerHTML=`<table><tr><th>Nama / Username</th><th>Shift</th><th>Status</th><th>Aksi</th></tr>${users.map((u,i)=>`<tr><td><b>${u.name}</b><br><span class="muted">${u.username} • ${u.role==="admin"?"Admin/Owner":"Kasir"}</span></td><td>${u.role==="admin"?"Semua":u.shift==="shift2"?"Shift 2":"Shift 1"}</td><td>${u.active===false?"Nonaktif":"Aktif"}</td><td>${u.username==="owner"?"Akun utama":`<button class="soft" onclick="toggleStaff(${i})">${u.active===false?"Aktifkan":"Nonaktifkan"}</button> <button class="soft" onclick="toggleStaffShift(${i})">Ganti Shift</button>`}</td></tr>`).join("")}</table>`}
+function shiftLabel(s){ return s==="shift2"?"Shift 2 (14.00–21.00)":s==="shift1"?"Shift 1 (08.00–16.00)":"-"; }
+function weekStart(dateStr){ const d=new Date(dateStr+"T00:00:00"); const day=d.getDay(); const diff=(day===0?-6:1-day); d.setDate(d.getDate()+diff); return localDateKey(d); }
+function addDays(dateStr, n){ const d=new Date(dateStr+"T00:00:00"); d.setDate(d.getDate()+n); return localDateKey(d); }
+function weekIndex(dateStr){ const start=new Date(weekStart(dateStr)+"T00:00:00"); const epoch=new Date("2026-01-05T00:00:00"); // Monday baseline
+  return Math.floor((start-epoch)/(7*24*3600*1000)); }
+function activeCashiers(){ return users.filter(u=>u.role==='cashier' && u.active!==false); }
+function getScheduleForDate(dateStr){ return shiftSchedules.filter(s=>s.date===dateStr).sort((a,b)=>a.shift.localeCompare(b.shift)); }
+function getScheduleForCashier(dateStr, username){ return shiftSchedules.find(s=>s.date===dateStr && s.cashierUsername===username) || null; }
+async function addAudit(action, detail, relatedDate=null){
+  const row={actor_name:currentUser?.name||'Sistem', action, detail, related_date:relatedDate};
+  try{ const {data,error}=await sb.from(DB.shift_audit_logs).insert(row).select().single(); if(error) throw error; shiftAuditLogs.unshift(mapShiftAudit(data)); }catch(e){ console.warn('audit log gagal', e); }
+}
+
+async function generateRotationSchedule(){
+  if(!requireAdmin()) return;
+  const start=document.getElementById('scheduleWeekStart')?.value || weekStart(localDateKey());
+  const cashiers=activeCashiers();
+  if(cashiers.length<2) return alert('Minimal butuh 2 kasir aktif untuk rotasi mingguan.');
+  const c1=cashiers[0], c2=cashiers[1];
+  const idx=Math.abs(weekIndex(start));
+  // Minggu genap/ganjil bergantian
+  const even = idx % 2 === 0;
+  const week1 = {shift1:even?c1:c2, shift2:even?c2:c1};
+  const rows=[];
+  for(let w=0; w<2; w++){
+    for(let d=0; d<7; d++){
+      const date=addDays(start, w*7+d);
+      const pair = (w%2===0)?week1:{shift1:week1.shift2, shift2:week1.shift1};
+      rows.push({schedule_date:date, shift:'shift1', cashier_username:pair.shift1.username, cashier_name:pair.shift1.name, status:'scheduled', source:'generated', note:`Rotasi mingguan otomatis`, created_by:currentUser?.name||'Owner'});
+      rows.push({schedule_date:date, shift:'shift2', cashier_username:pair.shift2.username, cashier_name:pair.shift2.name, status:'scheduled', source:'generated', note:`Rotasi mingguan otomatis`, created_by:currentUser?.name||'Owner'});
+    }
+  }
+  if(!confirm(`Generate jadwal rotasi 2 minggu mulai ${start}?\n\nMinggu 1: ${week1.shift1.name} (Shift 1), ${week1.shift2.name} (Shift 2)\nMinggu 2: ${week1.shift2.name} (Shift 1), ${week1.shift1.name} (Shift 2)\n\nJadwal tanggal yang sama akan diperbarui.`)) return;
+  try{
+    const {data,error}=await sb.from(DB.shift_schedules).upsert(rows,{onConflict:'schedule_date,shift'}).select();
+    if(error) throw error;
+    // merge local
+    (data||[]).map(mapShiftSchedule).forEach(s=>{ const i=shiftSchedules.findIndex(x=>x.date===s.date&&x.shift===s.shift); if(i>=0) shiftSchedules[i]=s; else shiftSchedules.push(s); });
+    await addAudit('generate_schedule', `Generate rotasi 2 minggu mulai ${start}`, start);
+    renderShiftSchedule(); alert('Jadwal rotasi berhasil dibuat.');
+  }catch(e){ console.error(e); alert('Gagal membuat jadwal: '+(e.message||e)); }
+}
+
+async function saveManualSchedule(){
+  if(!requireAdmin()) return;
+  const date=document.getElementById('manualScheduleDate')?.value;
+  const shift=document.getElementById('manualScheduleShift')?.value;
+  const username=document.getElementById('manualScheduleCashier')?.value;
+  const note=(document.getElementById('manualScheduleNote')?.value||'').trim();
+  const u=users.find(x=>x.username===username && x.role==='cashier');
+  if(!date||!shift||!u) return alert('Lengkapi tanggal, shift, dan kasir.');
+  try{
+    const row={schedule_date:date, shift, cashier_username:u.username, cashier_name:u.name, status:'scheduled', source:'manual', note, created_by:currentUser?.name||'Owner'};
+    const {data,error}=await sb.from(DB.shift_schedules).upsert(row,{onConflict:'schedule_date,shift'}).select().single();
+    if(error) throw error;
+    const s=mapShiftSchedule(data); const i=shiftSchedules.findIndex(x=>x.date===s.date&&x.shift===s.shift); if(i>=0) shiftSchedules[i]=s; else shiftSchedules.push(s);
+    await addAudit('manual_schedule', `Set ${u.name} ke ${shiftLabel(shift)} pada ${date}. ${note}`.trim(), date);
+    renderShiftSchedule(); alert('Jadwal berhasil disimpan.');
+  }catch(e){ console.error(e); alert('Gagal menyimpan jadwal: '+(e.message||e)); }
+}
+
+async function submitShiftRequest(){
+  if(!currentUser) return;
+  const date=document.getElementById('reqDate')?.value;
+  const type=document.getElementById('reqType')?.value;
+  const requesterUsername=document.getElementById('reqRequester')?.value;
+  const targetUsername=document.getElementById('reqTarget')?.value;
+  const replacementUsername=document.getElementById('reqReplacement')?.value;
+  const reason=(document.getElementById('reqReason')?.value||'').trim();
+  const requester=users.find(u=>u.username===requesterUsername);
+  const target=users.find(u=>u.username===targetUsername);
+  const replacement=users.find(u=>u.username===replacementUsername);
+  if(!date||!type||!requester) return alert('Lengkapi tanggal, jenis, dan kasir pemohon.');
+  if(type==='swap' && !target) return alert('Pilih kasir yang diajak tukar shift.');
+  if((type==='sick'||type==='permission'||type==='leave') && !reason) return alert('Isi alasan/catatan.');
+  try{
+    const reqRow={request_date:date,type,requester_username:requester.username,requester_name:requester.name,requester_shift:getScheduleForCashier(date,requester.username)?.shift||null,target_username:target?.username||null,target_name:target?.name||null,target_shift:target? (getScheduleForCashier(date,target.username)?.shift||null):null,replacement_username:replacement?.username||null,replacement_name:replacement?.name||null,reason,status:'pending',created_by:currentUser?.name||''};
+    const {data,error}=await sb.from(DB.shift_requests).insert(reqRow).select().single(); if(error) throw error;
+    shiftRequests.unshift(mapShiftRequest(data));
+    await addAudit('shift_request', `Pengajuan ${type} oleh ${requester.name} pada ${date}. ${reason}`.trim(), date);
+    document.getElementById('reqReason').value='';
+    renderShiftRequests(); alert('Pengajuan berhasil dicatat (menunggu persetujuan Owner).');
+  }catch(e){ console.error(e); alert('Gagal menyimpan pengajuan: '+(e.message||e)); }
+}
+
+async function approveShiftRequest(id){
+  if(!requireAdmin()) return;
+  const req=shiftRequests.find(r=>r.id===id); if(!req) return;
+  if(req.status!=='pending') return alert('Pengajuan ini sudah diproses.');
+  if(!confirm('Setujui dan terapkan pengajuan ini?')) return;
+  try{
+    if(req.type==='swap'){
+      const a=getScheduleForCashier(req.date, req.requesterUsername);
+      const b=getScheduleForCashier(req.date, req.targetUsername);
+      if(!a||!b) return alert('Jadwal kedua kasir pada tanggal tersebut belum ada. Generate/set jadwal dulu.');
+      // swap
+      const aRow={schedule_date:req.date, shift:a.shift, cashier_username:b.cashierUsername, cashier_name:b.cashierName, status:'swapped', source:'swap', note:`Tukar shift dengan ${a.cashierName}`, created_by:currentUser?.name||'Owner'};
+      const bRow={schedule_date:req.date, shift:b.shift, cashier_username:a.cashierUsername, cashier_name:a.cashierName, status:'swapped', source:'swap', note:`Tukar shift dengan ${b.cashierName}`, created_by:currentUser?.name||'Owner'};
+      const {data,error}=await sb.from(DB.shift_schedules).upsert([aRow,bRow],{onConflict:'schedule_date,shift'}).select(); if(error) throw error;
+      (data||[]).map(mapShiftSchedule).forEach(s=>{ const i=shiftSchedules.findIndex(x=>x.date===s.date&&x.shift===s.shift); if(i>=0) shiftSchedules[i]=s; else shiftSchedules.push(s); });
+      await addAudit('approve_swap', `Swap disetujui: ${req.requesterName} <-> ${req.targetName} (${req.date})`, req.date);
+    } else if(['sick','permission','leave'].includes(req.type)){
+      const slot=getScheduleForCashier(req.date, req.requesterUsername);
+      if(!slot) return alert('Jadwal kasir pada tanggal tersebut belum ada.');
+      let replacement=users.find(u=>u.username===req.replacementUsername);
+      if(replacement){
+        const row={schedule_date:req.date, shift:slot.shift, cashier_username:replacement.username, cashier_name:replacement.name, status:'covered', source:'replacement', note:`Pengganti ${req.requesterName} (${req.type}: ${req.reason})`, created_by:currentUser?.name||'Owner'};
+        const {data,error}=await sb.from(DB.shift_schedules).upsert(row,{onConflict:'schedule_date,shift'}).select().single(); if(error) throw error;
+        const s=mapShiftSchedule(data); const i=shiftSchedules.findIndex(x=>x.date===s.date&&x.shift===s.shift); if(i>=0) shiftSchedules[i]=s; else shiftSchedules.push(s);
+        await addAudit('approve_leave', `${req.type} disetujui untuk ${req.requesterName}. Pengganti: ${replacement.name}.`, req.date);
+      } else {
+        const row={schedule_date:req.date, shift:slot.shift, cashier_username:slot.cashierUsername, cashier_name:slot.cashierName, status:'absent', source:'manual', note:`${req.type}: ${req.reason} (tanpa pengganti)`, created_by:currentUser?.name||'Owner'};
+        const {data,error}=await sb.from(DB.shift_schedules).upsert(row,{onConflict:'schedule_date,shift'}).select().single(); if(error) throw error;
+        const s=mapShiftSchedule(data); const i=shiftSchedules.findIndex(x=>x.date===s.date&&x.shift===s.shift); if(i>=0) shiftSchedules[i]=s; else shiftSchedules.push(s);
+        await addAudit('approve_leave', `${req.type} disetujui untuk ${req.requesterName}. Tanpa pengganti.`, req.date);
+      }
+    }
+    const {data,error}=await sb.from(DB.shift_requests).update({status:'approved',approved_by:currentUser?.name||'Owner',approved_at:new Date().toISOString()}).eq('id',req.id).select().single();
+    if(error) throw error;
+    Object.assign(req, mapShiftRequest(data));
+    renderShiftSchedule(); renderShiftRequests(); alert('Pengajuan disetujui dan diterapkan.');
+  }catch(e){ console.error(e); alert('Gagal menyetujui pengajuan: '+(e.message||e)); }
+}
+
+async function rejectShiftRequest(id){
+  if(!requireAdmin()) return;
+  const req=shiftRequests.find(r=>r.id===id); if(!req||req.status!=='pending') return;
+  const reason=prompt('Alasan penolakan (opsional):','')||'';
+  try{ const {data,error}=await sb.from(DB.shift_requests).update({status:'rejected',approved_by:currentUser?.name||'Owner',approved_at:new Date().toISOString(),reason:(req.reason?req.reason+' | ':'') + (reason?`Ditolak: ${reason}`:'Ditolak')}).eq('id',req.id).select().single(); if(error) throw error; Object.assign(req,mapShiftRequest(data)); await addAudit('reject_request', `Pengajuan ${req.type} ${req.requesterName} ditolak. ${reason}`.trim(), req.date); renderShiftRequests(); }catch(e){ console.error(e); alert('Gagal menolak: '+(e.message||e)); }
+}
+
+function renderShiftSchedule(){
+  const wrap=document.getElementById('shiftScheduleTable'); if(!wrap) return;
+  const startInput=document.getElementById('scheduleWeekStart'); if(startInput && !startInput.value) startInput.value=weekStart(localDateKey());
+  const reqDate=document.getElementById('reqDate'); if(reqDate && !reqDate.value) reqDate.value=localDateKey();
+  const manualDate=document.getElementById('manualScheduleDate'); if(manualDate && !manualDate.value) manualDate.value=localDateKey();
+  const start=document.getElementById('scheduleWeekStart')?.value || weekStart(localDateKey());
+  const days=[...Array(7)].map((_,i)=>addDays(start,i));
+  const rows=days.map(d=>{ const slots=getScheduleForDate(d); const s1=slots.find(s=>s.shift==='shift1'); const s2=slots.find(s=>s.shift==='shift2'); const badge=s=>!s?'<span class="muted">Belum dijadwalkan</span>':`<b>${s.cashierName||s.cashierUsername}</b><br><small class="muted">${s.status}${s.note?` • ${s.note}`:''}</small>`; return `<tr><td>${d}</td><td>${badge(s1)}</td><td>${badge(s2)}</td></tr>`; }).join('');
+  wrap.innerHTML=`<div class="table-wrap"><table class="menu-table"><tr><th>Tanggal</th><th>Shift 1 (08.00–16.00)</th><th>Shift 2 (14.00–21.00)</th></tr>${rows}</table></div>`;
+  const cashierSel=document.getElementById('manualScheduleCashier'); if(cashierSel){ const val=cashierSel.value; cashierSel.innerHTML=activeCashiers().map(u=>`<option value="${u.username}">${u.name} (${u.username})</option>`).join(''); if(val) cashierSel.value=val; }
+  const reqSel=document.getElementById('reqRequester'); if(reqSel){ const v=reqSel.value; reqSel.innerHTML=activeCashiers().map(u=>`<option value="${u.username}">${u.name}</option>`).join(''); if(v) reqSel.value=v; }
+  const targetSel=document.getElementById('reqTarget'); if(targetSel){ const v=targetSel.value; targetSel.innerHTML='<option value="">-</option>'+activeCashiers().map(u=>`<option value="${u.username}">${u.name}</option>`).join(''); if(v) targetSel.value=v; }
+  const repSel=document.getElementById('reqReplacement'); if(repSel){ const v=repSel.value; repSel.innerHTML='<option value="">(Tanpa pengganti)</option>'+users.filter(u=>u.role==='cashier').map(u=>`<option value="${u.username}">${u.name}</option>`).join(''); if(v) repSel.value=v; }
+}
+function renderShiftRequests(){
+  const wrap=document.getElementById('shiftRequestTable'); if(!wrap) return;
+  const rows=shiftRequests.slice(0,20);
+  wrap.innerHTML=rows.length?`<div class="table-wrap"><table class="menu-table"><tr><th>Tanggal</th><th>Jenis</th><th>Kasir</th><th>Status</th><th>Aksi</th></tr>${rows.map(r=>`<tr><td>${r.date}</td><td>${r.type}</td><td><b>${r.requesterName||r.requesterUsername}</b>${r.targetName?`<br><small class="muted">Tukar dengan: ${r.targetName}</small>`:''}${r.replacementName?`<br><small class="muted">Pengganti: ${r.replacementName}</small>`:''}${r.reason?`<br><small class="muted">${r.reason}</small>`:''}</td><td>${r.status}</td><td>${r.status==='pending'?`<div class="action-group"><button class="btn-icon edit" onclick="approveShiftRequest(${r.id})">Setujui</button><button class="btn-icon danger" onclick="rejectShiftRequest(${r.id})">Tolak</button></div>`:'<span class="muted">${r.approvedBy||''}</span>'}</td></tr>`).join('')}</table></div>`:'<div class="empty">Belum ada pengajuan.</div>';
+  const logWrap=document.getElementById('shiftAuditTable');
+  if(logWrap){ logWrap.innerHTML=shiftAuditLogs.length?`<div class="table-wrap"><table class="menu-table"><tr><th>Waktu</th><th>Aktor</th><th>Aksi</th><th>Detail</th></tr>${shiftAuditLogs.slice(0,20).map(l=>`<tr><td>${new Date(l.createdAt).toLocaleString('id-ID')}</td><td>${l.actorName}</td><td>${l.action}</td><td>${l.detail||''}</td></tr>`).join('')}</table></div>`:'<div class="empty">Belum ada log.</div>'; }
+}
+
+function renderUsers(){if(!requireAdmin())return;document.getElementById("usersTable").innerHTML=`<div class="table-wrap"><table class="menu-table"><tr><th>Nama / Username</th><th>Shift Default</th><th>Status</th><th style="text-align:right">Aksi</th></tr>${users.map((u,i)=>`<tr><td><b>${u.name}</b><br><span class="muted">${u.username} • ${u.role==="admin"?"Admin/Owner":"Kasir"}</span></td><td>${u.role==="admin"?"Semua":(u.shift==="shift2"?"Shift 2":"Shift 1")}</td><td>${u.active===false?'<span class="status-pill danger">Nonaktif</span>':'<span class="status-pill ok">Aktif</span>'}</td><td>${u.username==="owner"?'<span class="muted">Akun utama</span>':`<div class="action-group"><button class="btn-icon ${u.active===false?"edit":"archive"}" onclick="toggleStaff(${i})">${u.active===false?"Aktifkan":"Nonaktifkan"}</button><button class="btn-icon" onclick="toggleStaffShift(${i})">Ganti Default</button></div>`}</td></tr>`).join("")}</table></div>`; renderShiftSchedule(); renderShiftRequests();}
 async function addStaff(){if(!requireAdmin())return;let name=document.getElementById("newStaffName").value.trim(),username=document.getElementById("newStaffUser").value.trim(),pw=document.getElementById("newStaffPass").value,shift=document.getElementById("newStaffShift").value;if(!name||!username||pw.length<6)return alert("Isi nama, username, dan password minimal 6 karakter.");if(users.some(u=>u.username===username))return alert("Username sudah digunakan.");try{const u={name,username,password:pw,role:"cashier",active:true,shift}; await saveUserRow(u); users.push(u); document.getElementById("newStaffName").value=document.getElementById("newStaffUser").value=document.getElementById("newStaffPass").value=""; renderUsers(); alert("Akun petugas berhasil dibuat.");}catch(e){console.error(e);alert('Gagal menambah petugas: '+(e.message||e));}}
 async function toggleStaff(i){if(!requireAdmin())return;const u=users[i]; if(!u) return; const prev=u.active!==false; u.active=!prev; try{await saveUserRow(u);}catch(e){u.active=prev; alert('Gagal mengubah status: '+(e.message||e));} renderUsers();}
 async function toggleStaffShift(i){if(!requireAdmin())return;const u=users[i]; if(!u||u.role==="admin")return; const prev=u.shift; u.shift=u.shift==="shift2"?"shift1":"shift2"; try{await saveUserRow(u); renderUsers(); alert("Shift petugas diperbarui menjadi "+(u.shift==="shift2"?"Shift 2 (14.00–21.00)":"Shift 1 (08.00–16.00)")); }catch(e){u.shift=prev; alert('Gagal mengubah shift: '+(e.message||e));}}
