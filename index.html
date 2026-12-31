@@ -813,8 +813,14 @@ function calcExpectedClosingCash(date, shift){
   const s1Open = !!getShiftSession(date,'shift1');
   const s2Open = !!getShiftSession(date,'shift2');
   const bothShifts = s1Open && s2Open;
+  const otherShift = shift==='shift1' ? 'shift2' : 'shift1';
+  const otherClosed = !!getShiftSession(date, otherShift) && getShiftSession(date, otherShift)?.status==='closed';
   const expenseTotal = dayExpenses.filter(e=>{
-    if(!bothShifts) return true; // single-shift day: count all daily expenses
+    // if only one shift context, count all daily expenses
+    if(!bothShifts) return true;
+    // if the other shift is not closed, safer to include all daily expenses for this closing
+    if(!otherClosed) return true;
+    // both shifts exist and other is closed: split by time to avoid double counting
     const d=new Date(e.date); const mins=d.getHours()*60+d.getMinutes();
     const hasTime = !(d.getHours()===0 && d.getMinutes()===0 && d.getSeconds()===0);
     if(!hasTime) return shift==='shift1';
