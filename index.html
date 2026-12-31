@@ -997,7 +997,7 @@ let historyPage=1,menuSalesPage=1,reportPage=1,topMenuPage=1,expensePage=1,audit
 const PAGE_SIZE=5;
 function pageButtons(target,page,total){
  let pages=Math.max(1,Math.ceil(total/PAGE_SIZE));
- const renderMap={historyPage:"renderHistory()",reportPage:"renderReports()",inventoryPage:"renderInventory()",stockHistoryPage:"renderInventory()",menuActivePage:"renderMenu()",recipePage:"renderRecipeEditor()",menuSalesPage:"dashboard()"};
+ const renderMap={historyPage:"renderHistory()",reportPage:"renderReports()",inventoryPage:"renderInventory()",stockHistoryPage:"renderInventory()",menuActivePage:"renderProducts()",recipePage:"renderProducts()",menuSalesPage:"dashboard()",topMenuPage:"dashboard()",expensePage:"renderReports()",auditPage:"renderShiftRequests()",requestPage:"renderShiftRequests()"};
  let render=renderMap[target]||"dashboard()";
  let nums=[];for(let n=1;n<=pages;n++){if(n===1||n===pages||Math.abs(n-page)<=1)nums.push(n);}
  let out=`<button aria-label="Halaman sebelumnya" ${page<=1?"disabled":""} onclick="${target}=${page-1};${render}">‹</button>`;
