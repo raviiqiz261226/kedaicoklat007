@@ -274,6 +274,10 @@ main{padding-bottom:110px}
 .bar-track{width:100%;height:12px;background:#f1e6d8;border-radius:999px;overflow:hidden;border:1px solid #eadfce}
 .bar-fill{height:100%;min-width:6px;background:linear-gradient(90deg,#d07a2d,#b85a1f);border-radius:999px}
 @media(max-width:640px){.bar-head{font-size:11px}.bar-val{font-size:10px}.bar-track{height:10px}}
+
+.report-table th:last-child,.report-table td:last-child{text-align:right}
+.report-table td{vertical-align:middle}
+.report-table tbody tr:hover{background:#fcf7f1}
 </style></head><body>
 <section id="loginScreen" class="login-screen"><div class="login-card">
 <div class="login-logo">☕ KEDAI COKLAT 007</div><div class="login-hint">Jln. Ngawi-Solo, Sambirejo, Mantingan, Kec. Mantingan, Kab. Ngawi, 63261</div>
@@ -1029,7 +1033,7 @@ function renderReports(){
  document.getElementById("reportRevenue").textContent=fmt(sum);document.getElementById("reportCount").textContent=own.length;
  document.getElementById("reportSubtitle").textContent=isAdmin()?"Rekap transaksi kedai yang sudah Selesai; pesanan yang masih dilayani belum dihitung sebagai omzet.":"Rekap transaksi shift Anda.";document.getElementById("reportExport").style.display=isAdmin()?"inline-block":"none";
  let pages=Math.max(1,Math.ceil(own.length/PAGE_SIZE));reportPage=Math.min(reportPage,pages);let shown=own.slice((reportPage-1)*PAGE_SIZE,reportPage*PAGE_SIZE);
- document.getElementById("reportTable").innerHTML=shown.length?`<table><tr><th>Tanggal</th><th>ID</th><th>${isAdmin()?"Kasir":"Metode"}</th><th>Omzet</th></tr>${shown.map(t=>`<tr><td>${new Date(t.date).toLocaleDateString("id-ID")}</td><td>${t.id}</td><td>${isAdmin()?(t.cashierName||"—"):t.payment}</td><td>${fmt(t.total)}</td></tr>`).join("")}</table>`:'<div class="empty">Belum ada transaksi.</div>';
+ document.getElementById("reportTable").innerHTML=shown.length?`<div class="table-wrap"><table class="menu-table report-table"><thead><tr><th>Tanggal</th><th>ID Transaksi</th>${isAdmin()?'<th>Kasir</th>':''}<th>Metode</th><th style="text-align:right">Omzet</th></tr></thead><tbody>${shown.map(t=>`<tr><td>${new Date(t.date).toLocaleDateString("id-ID",{day:'2-digit',month:'short',year:'numeric'})}</td><td><b>${t.id}</b></td>${isAdmin()?`<td>${t.cashierName||"-"}</td>`:''}<td><span class="pill" style="background:#f6efe6;color:#6b4a2f">${t.payment||'-'}</span></td><td style="text-align:right"><b>${fmt(t.total)}</b></td></tr>`).join("")}</tbody></table></div>`:'<div class="empty">Belum ada transaksi pada periode ini.</div>';
  document.getElementById("reportPagination").innerHTML=own.length?pageButtons("reportPage",reportPage,own.length):'<span class="page-info">0 transaksi</span>';
  document.getElementById("profitPanel").classList.toggle("hidden",!isAdmin());document.getElementById("expensePanel").classList.toggle("hidden",false);document.getElementById("privacyNote").classList.toggle("hidden",isAdmin());
  let periodExpenses=expenses.map((e,i)=>({e,i})).filter(x=>reportPeriodMatch(x.e.date));expenseFundingForPeriod(periodExpenses.map(x=>x.e));let expenseTotal=periodExpenses.reduce((a,x)=>a+Number(x.e.amount||0),0);
