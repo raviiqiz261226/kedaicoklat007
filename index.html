@@ -420,7 +420,7 @@ main{padding-bottom:110px}
   </div>
 </div>
 
-<div class="panel"><div class="panelhead"><h3>Log Audit Shift</h3><button class="soft" id="toggleAuditBtn" onclick="togglePanel('auditBody','toggleAuditBtn')">Tutup</button></div><div id="auditBody"><div id="shiftAuditTable"></div></div></div>
+<div class="panel"><div class="panelhead"><h3>Log Audit Shift</h3><button class="soft" id="toggleAuditBtn" onclick="togglePanel('auditBody','toggleAuditBtn')">Tutup</button></div><div id="auditBody"><div id="shiftAuditTable"></div><div class="pagination" id="shiftAuditPagination"></div></div></div>
 </section>
 </section>
 <section id="receipt" class="hidden">
@@ -993,7 +993,7 @@ function shiftForDate(date){let d=new Date(date),m=d.getHours()*60+d.getMinutes(
 function visibleTransactions(){if(isAdmin())return tx;let assigned=currentShift||currentUser?.shift||"shift1";return tx.filter(t=>{let owner=users.find(u=>u.username===t.cashierUsername);let txShift=t.shift||(owner&&owner.shift)||shiftForDate(t.date);return txShift===assigned})}
 function dashboardTransactions(){if(isAdmin())return tx;const shift=currentShift||currentUser?.shift||"shift1";const formatter=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Jakarta",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});return visibleTransactions().filter(t=>{const parts=formatter.formatToParts(new Date(t.date));const hour=Number(parts.find(x=>x.type==="hour")?.value||0),minute=Number(parts.find(x=>x.type==="minute")?.value||0),mins=hour*60+minute;return shift==="shift2"?(mins>=14*60&&mins<=21*60):(mins>=8*60&&mins<=16*60);})}
 function openReceipt(id){let t=visibleTransactions().find(x=>x.id===id);if(!t)return;renderReceipt(t);go("receipt")}
-let historyPage=1,menuSalesPage=1,reportPage=1,topMenuPage=1,expensePage=1,inventoryPage=1,stockHistoryPage=1,menuActivePage=1,recipePage=1,editingProductId=null;
+let historyPage=1,menuSalesPage=1,reportPage=1,topMenuPage=1,expensePage=1,auditPage=1,inventoryPage=1,stockHistoryPage=1,menuActivePage=1,recipePage=1,editingProductId=null;
 const PAGE_SIZE=5;
 function pageButtons(target,page,total){
  let pages=Math.max(1,Math.ceil(total/PAGE_SIZE));
@@ -1367,7 +1367,12 @@ function renderShiftRequests(){
     return '<tr><td>'+r.date+'</td><td>'+r.type+'</td><td><b>'+(r.requesterName||r.requesterUsername)+'</b>'+target+rep+reason+'</td><td>'+r.status+'</td><td>'+aksi+'</td></tr>';
   }).join('')+'</table></div>':'<div class="empty">Belum ada pengajuan.</div>';
   const logWrap=document.getElementById('shiftAuditTable');
-  if(logWrap){ logWrap.innerHTML=shiftAuditLogs.length?'<div class="table-wrap"><table class="menu-table"><tr><th>Waktu</th><th>Aktor</th><th>Aksi</th><th>Detail</th></tr>'+shiftAuditLogs.slice(0,20).map(l=>'<tr><td>'+new Date(l.createdAt).toLocaleString('id-ID')+'</td><td>'+(l.actorName||'')+'</td><td>'+(l.action||'')+'</td><td>'+(l.detail||'')+'</td></tr>').join('')+'</table></div>':'<div class="empty">Belum ada log.</div>'; }
+  if(logWrap){
+    const aPages=Math.max(1,Math.ceil(shiftAuditLogs.length/PAGE_SIZE)); auditPage=Math.min(auditPage,aPages);
+    const aShown=shiftAuditLogs.slice((auditPage-1)*PAGE_SIZE, auditPage*PAGE_SIZE);
+    logWrap.innerHTML=shiftAuditLogs.length?'<div class="table-wrap"><table class="menu-table"><tr><th>Waktu</th><th>Aktor</th><th>Aksi</th><th>Detail</th></tr>'+aShown.map(l=>'<tr><td>'+new Date(l.createdAt).toLocaleString('id-ID')+'</td><td>'+(l.actorName||'')+'</td><td>'+(l.action||'')+'</td><td>'+(l.detail||'')+'</td></tr>').join('')+'</table></div>':'<div class="empty">Belum ada log.</div>';
+    const ap=document.getElementById('shiftAuditPagination'); if(ap) ap.innerHTML=shiftAuditLogs.length?pageButtons('auditPage',auditPage,shiftAuditLogs.length):'';
+  }
 }
 
 function renderUsers(){if(!requireAdmin())return;document.getElementById("usersTable").innerHTML='<div class="table-wrap"><table class="menu-table"><tr><th>Nama / Username</th><th>Shift Default</th><th>Status</th><th style="text-align:center">Aksi</th></tr>'+users.map((u,i)=>'<tr><td><b>'+u.name+'</b><br><span class="muted">'+u.username+' - '+(u.role==="admin"?"Admin/Owner":"Kasir")+'</span></td><td>'+(u.role==="admin"?"Semua":(u.shift==="shift2"?"Shift 2":"Shift 1"))+'</td><td>'+(u.active===false?'<span class="status-pill danger">Nonaktif</span>':'<span class="status-pill ok">Aktif</span>')+'</td><td>'+(u.username==="owner"?'<span class="muted">Akun utama</span>':'<div class="action-group"><button class="btn-icon '+(u.active===false?"edit":"archive")+'" onclick="toggleStaff('+i+')">'+(u.active===false?"Aktifkan":"Nonaktifkan")+'</button><button class="btn-icon" onclick="toggleStaffShift('+i+')">Ganti Default</button></div>')+'</td></tr>').join('')+'</table></div>'; renderShiftSchedule(); renderShiftRequests();}
