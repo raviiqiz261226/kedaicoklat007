@@ -634,20 +634,38 @@ async function resetTodayShiftSessions(){
   if(!isAdmin()) return alert('Hanya Owner yang dapat reset sesi shift.');
   const date=localDateKey();
   if(!confirm('Reset semua sesi shift untuk hari ini ('+date+')? Data buka/tutup shift dan kas awal hari ini akan dihapus.')) return;
+  let shiftErr=null, ocErr=null;
   try{
     const {error}=await sb.from(DB.shift_sessions).delete().eq('business_date', date);
-    if(error) throw error;
-    // also reset opening cash for the day
-    const {error:ocErr}=await sb.from(DB.opening_cash).delete().eq('date', date);
-    if(ocErr) console.warn('Reset opening cash failed', ocErr);
-    shiftSessions = shiftSessions.filter(s=>s.date!==date);
-    if(openingCashToday && openingCashToday.date===date) openingCashToday=null;
-    if(openingCashCache) delete openingCashCache[date];
-    await addAudit('reset_shift_session', 'Reset sesi shift + kas awal hari ini ('+date+')', date);
-    renderShiftSessions();
-    renderOpeningCash();
-    alert('Sesi shift dan kas awal hari ini berhasil direset.');
-  }catch(e){ console.error(e); alert('Gagal reset sesi shift: '+(e.message||e)); }
+    shiftErr=error||null;
+  }catch(e){ shiftErr=e; }
+  try{
+    const {error}=await sb.from(DB.opening_cash).delete().eq('date', date);
+    ocErr=error||null;
+  }catch(e){ ocErr=e; }
+
+  // clear local state regardless so UI can be reused
+  shiftSessions = shiftSessions.filter(s=>s.date!==date);
+  if(openingCashToday && openingCashToday.date===date) openingCashToday=null;
+  if(typeof openingCashCache!=='undefined' && openingCashCache) delete openingCashCache[date];
+  try{ await addAudit('reset_shift_session', 'Reset sesi shift + kas awal hari ini ('+date+')', date); }catch(_){}
+
+  renderShiftSessions();
+  renderOpeningCash();
+
+  if(shiftErr && ocErr){
+    console.error(shiftErr, ocErr);
+    return alert('Gagal reset sesi shift/kas awal: '+((shiftErr.message||shiftErr)+' | '+(ocErr.message||ocErr)));
+  }
+  if(shiftErr){
+    console.error(shiftErr);
+    return alert('Sesi shift gagal direset: '+(shiftErr.message||shiftErr));
+  }
+  if(ocErr){
+    console.error(ocErr);
+    return alert('Sesi shift direset, tapi kas awal gagal direset: '+(ocErr.message||ocErr)+'. Gunakan tombol Reset Kas Awal.');
+  }
+  alert('Sesi shift dan kas awal hari ini berhasil direset.');
 }
 
 function isShiftTime(shift, d=new Date()){
