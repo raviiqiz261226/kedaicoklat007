@@ -424,7 +424,7 @@ async function dbUpdate(table, patch, match){ let q=sb.from(table).update(patch)
 async function dbDelete(table, match){ let q=sb.from(table).delete(); Object.entries(match||{}).forEach(([k,v])=>q=q.eq(k,v)); const {error}=await q; if(error){ dbErr(error); throw error; } }
 
 const seed=[["Es Teh Jumbo",3000],["Teh Anget",4000],["Es Teh Krampul",4000],["Es Teh Leci",5000],["Es Teh Mangga",5000],["Es Thai Tea",6000],["Es Milk Tea",5000],["Es Jeruk",4000],["Jeruk Anget",4000],["Es Capcin",7000],["Es Red Velvet",6000],["Es Coklat ORI",12000],["Es Coklat Vanila",12000],["Es Hazelnut",10000],["Es Taro",10000],["Es Green Tea",10000],["Es Bubble Gum",10000],["Es Caramel",10000],["Es Squash (Soda/Susu)",10000],["Es Teler",10000],["Es Teler Mini",7000],["Kopi Hitam",5000],["Pop Ice",5000],["Es Nutrisari",4000],["Es Beng-Beng",5000],["Es Milo",5000],["Es Good Day",5000],["Es Chocolatos",5000],["Es Susu",5000],["Es ABC Klepon",5000],["Es Nescafe",5000],["Es Syrup",4000]];
-const fmt=n=>"Rp"+Number(n||0).toLocaleString("id-ID");
+const fmt=n=>"Rp"+Math.round(Number(n||0)).toLocaleString("id-ID");
 let products=[];
 let tx=[],cart={},category="Semua",activePromo=null;
 let promos=[];
@@ -922,8 +922,9 @@ function expenseFundingForPeriod(list){
  Object.entries(byDay).forEach(([day,items])=>{items.sort((a,b)=>new Date(a.date)-new Date(b.date));let opening=getOpeningCashForDate(day),openingAvailable=opening?Number(opening.amount||0):0;items.forEach(e=>{let amount=Number(e.amount||0),fromOpening=Math.min(amount,openingAvailable);openingAvailable-=fromOpening;e.fromOpeningCash=fromOpening;e.fromRevenue=amount-fromOpening;e.openingSourceKnown=!!opening;});});
 }
 function renderReports(){
- const profitPanel=document.getElementById('profitPanel'); const isOwnerFull=currentUser && isAdmin() && currentMode!=='owner_cover';
+ const profitPanel=document.getElementById('profitPanel'); const privacyNote=document.getElementById('privacyNote'); const isOwnerFull=currentUser && isAdmin() && currentMode!=='owner_cover';
  if(profitPanel) profitPanel.style.display = isOwnerFull ? '' : 'none';
+ if(privacyNote) privacyNote.style.display = isOwnerFull ? '' : 'none';
  let years=[...new Set([...tx.map(t=>new Date(t.date).getFullYear()),...expenses.map(e=>new Date(e.date).getFullYear()),new Date().getFullYear()])].sort((a,b)=>b-a),yearSelect=document.getElementById("reportYear"),selectedYear=yearSelect.value;if(yearSelect.options.length!==years.length+1){yearSelect.innerHTML='<option value="">Semua tahun</option>'+years.map(y=>`<option value="${y}">${y}</option>`).join("");yearSelect.value=selectedYear;}
  let own=visibleTransactions().filter(t=>(t.status||"Selesai")==="Selesai"&&reportPeriodMatch(t.date)).slice().sort((a,b)=>new Date(b.date)-new Date(a.date)),sum=own.reduce((s,t)=>s+Number(t.total||0),0);
  document.getElementById("reportRevenue").textContent=fmt(sum);document.getElementById("reportCount").textContent=own.length;
