@@ -43,6 +43,13 @@ table{width:100%;border-collapse:collapse;font-size:12px}th,td{text-align:left;p
 .receipt-thanks b{display:block;letter-spacing:1.5px;font-size:14px}
 .receipt-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0 20px}
 .receipt-actions .primary,.receipt-actions .soft{width:100%}
+.receipt-actions-row{display:flex !important;gap:10px;margin:14px 0 18px;align-items:stretch;flex-wrap:nowrap}
+.btn-receipt{flex:1;min-width:0;border:none;border-radius:12px;padding:11px 14px;font-weight:800;font-size:13px;cursor:pointer;transition:.18s ease;box-shadow:0 2px 8px rgba(40,24,14,.08)}
+.btn-receipt:hover{transform:translateY(-1px);box-shadow:0 6px 14px rgba(40,24,14,.12)}
+.btn-receipt.primary{background:linear-gradient(135deg,#c47a2c,#a85b1a);color:#fff}
+.btn-receipt.secondary{background:#f3e7d8;color:#6b3f1f;border:1px solid #ead8c2}
+.btn-receipt.ghost{background:#fff;color:#6b3f1f;border:1px solid #dccab4}
+@media(max-width:640px){.receipt-actions-row{gap:8px}.btn-receipt{padding:10px 8px;font-size:12px;border-radius:10px}}
 @media print{
   @page{size:80mm auto;margin:5mm}
   body{background:#fff!important;font-size:12px}
@@ -372,11 +379,11 @@ main{padding-bottom:110px}
   <div class="greet"><h2>Struk Transaksi</h2><p>Transaksi berhasil disimpan. Berikut rincian pembayaran Anda.</p></div>
   <div class="receipt-wrap">
     <div class="receipt" id="receiptPaper"></div>
-    <div class="receipt-actions">
-      <button class="primary" onclick="printReceipt()">Cetak / PDF</button>
-      <button class="soft" onclick="newTransaction()">Transaksi Baru</button>
+    <div class="receipt-actions receipt-actions-row">
+      <button class="btn-receipt primary" onclick="printReceipt()">Cetak PDF</button>
+      <button class="btn-receipt secondary" onclick="newTransaction()">Transaksi Baru</button>
+      <button class="btn-receipt ghost" onclick="go('history')">Riwayat Transaksi</button>
     </div>
-    <button class="soft" style="width:100%" onclick="go('history')">Lihat Riwayat Transaksi</button>
   </div>
 </section>
 
