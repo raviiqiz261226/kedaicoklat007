@@ -416,7 +416,7 @@ main{padding-bottom:110px}
     <div class="field"><label for="reqReason">Alasan / catatan</label><input id="reqReason" placeholder="Contoh: sakit, urusan keluarga, tukar jadwal"></div>
   </div>
   <div class="form-actions"><button class="primary" onclick="submitShiftRequest()">Simpan Pengajuan</button></div>
-  <div id="shiftRequestTable" style="margin-top:10px"></div>
+  <div id="shiftRequestTable" style="margin-top:10px"></div><div class="pagination" id="shiftRequestPagination"></div>
   </div>
 </div>
 
@@ -993,7 +993,7 @@ function shiftForDate(date){let d=new Date(date),m=d.getHours()*60+d.getMinutes(
 function visibleTransactions(){if(isAdmin())return tx;let assigned=currentShift||currentUser?.shift||"shift1";return tx.filter(t=>{let owner=users.find(u=>u.username===t.cashierUsername);let txShift=t.shift||(owner&&owner.shift)||shiftForDate(t.date);return txShift===assigned})}
 function dashboardTransactions(){if(isAdmin())return tx;const shift=currentShift||currentUser?.shift||"shift1";const formatter=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Jakarta",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});return visibleTransactions().filter(t=>{const parts=formatter.formatToParts(new Date(t.date));const hour=Number(parts.find(x=>x.type==="hour")?.value||0),minute=Number(parts.find(x=>x.type==="minute")?.value||0),mins=hour*60+minute;return shift==="shift2"?(mins>=14*60&&mins<=21*60):(mins>=8*60&&mins<=16*60);})}
 function openReceipt(id){let t=visibleTransactions().find(x=>x.id===id);if(!t)return;renderReceipt(t);go("receipt")}
-let historyPage=1,menuSalesPage=1,reportPage=1,topMenuPage=1,expensePage=1,auditPage=1,inventoryPage=1,stockHistoryPage=1,menuActivePage=1,recipePage=1,editingProductId=null;
+let historyPage=1,menuSalesPage=1,reportPage=1,topMenuPage=1,expensePage=1,auditPage=1,requestPage=1,inventoryPage=1,stockHistoryPage=1,menuActivePage=1,recipePage=1,editingProductId=null;
 const PAGE_SIZE=5;
 function pageButtons(target,page,total){
  let pages=Math.max(1,Math.ceil(total/PAGE_SIZE));
@@ -1358,7 +1358,8 @@ function renderShiftSchedule(){
 }
 function renderShiftRequests(){
   const wrap=document.getElementById('shiftRequestTable'); if(!wrap) return;
-  const rows=shiftRequests.slice(0,20);
+  const rPages=Math.max(1,Math.ceil(shiftRequests.length/PAGE_SIZE)); requestPage=Math.min(requestPage,rPages);
+  const rows=shiftRequests.slice((requestPage-1)*PAGE_SIZE, requestPage*PAGE_SIZE);
   wrap.innerHTML=rows.length?'<div class="table-wrap"><table class="menu-table"><tr><th>Tanggal</th><th>Jenis</th><th>Kasir</th><th>Status</th><th>Aksi</th></tr>'+rows.map(r=>{
     const target=r.targetName?'<br><small class="muted">Tukar dengan: '+r.targetName+'</small>':'';
     const rep=r.replacementName?'<br><small class="muted">Pengganti: '+r.replacementName+'</small>':'';
@@ -1366,6 +1367,7 @@ function renderShiftRequests(){
     const aksi=r.status==='pending'?'<div class="action-group"><button class="btn-icon edit" onclick="approveShiftRequest('+r.id+')">Setujui</button><button class="btn-icon danger" onclick="rejectShiftRequest('+r.id+')">Tolak</button></div>':'<span class="muted">'+(r.approvedBy||'')+'</span>';
     return '<tr><td>'+r.date+'</td><td>'+r.type+'</td><td><b>'+(r.requesterName||r.requesterUsername)+'</b>'+target+rep+reason+'</td><td>'+r.status+'</td><td>'+aksi+'</td></tr>';
   }).join('')+'</table></div>':'<div class="empty">Belum ada pengajuan.</div>';
+  const rp=document.getElementById('shiftRequestPagination'); if(rp) rp.innerHTML=shiftRequests.length?pageButtons('requestPage',requestPage,shiftRequests.length):'';
   const logWrap=document.getElementById('shiftAuditTable');
   if(logWrap){
     const aPages=Math.max(1,Math.ceil(shiftAuditLogs.length/PAGE_SIZE)); auditPage=Math.min(auditPage,aPages);
