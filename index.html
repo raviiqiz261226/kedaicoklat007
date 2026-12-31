@@ -506,9 +506,10 @@ async function saveIngredientRow(x){
 }
 async function savePromos(){ /* compatibility */ }
 async function savePromoRow(p){
-  const row={code:p.code, product_id:String(p.productId ?? 'all'), type:p.type, value:Number(p.value||0), active:p.active!==false};
+  const pid = (p.productId===undefined||p.productId===null||p.productId===''||p.productId==='all') ? null : p.productId;
+  const row={code:p.code, product_id:pid, type:p.type, value:Number(p.value||0), active:p.active!==false};
   if(p.id){ const {error}=await sb.from(DB.promos).update(row).eq('id',p.id); if(error) throw error; }
-  else { const {data,error}=await sb.from(DB.promos).upsert(row,{onConflict:'code'}).select().single(); if(error) throw error; p.id=data.id; }
+  else { const {data,error}=await sb.from(DB.promos).upsert(row,{onConflict:'code'}).select().single(); if(error) { const r2=await sb.from(DB.promos).insert(row).select().single(); if(r2.error) throw r2.error; p.id=r2.data.id; } else { p.id=data.id; } }
 }
 async function saveExpenses(){ /* compatibility */ }
 async function addExpenseRow(e){
@@ -863,7 +864,20 @@ function updateCartFab(){let count=Object.values(cart).reduce((a,b)=>a+b,0),fab=
 function openCartDetail(){document.getElementById("cartPanel").scrollIntoView({behavior:"smooth",block:"start"})}
 function renderCart(){let entries=Object.entries(cart);if(!activePromo)document.getElementById("promoStatus").textContent="";document.getElementById("cart").innerHTML=entries.length?entries.map(([id,q])=>{let p=products.find(x=>x.id==id);return `<div class="cartline"><div><b>${p.name}</b><div class="muted">${fmt(p.price)} × ${q}</div></div><div class="qty"><button onclick="changeQty(${id},-1)">−</button><b>${q}</b><button onclick="changeQty(${id},1)">＋</button></div></div>`}).join(""):'<div class="empty">Keranjang masih kosong.</div>';document.getElementById("cartSubtotal").textContent=fmt(subtotal());document.getElementById("cartDiscount").textContent="−"+fmt(discountAmount());document.getElementById("cartTotal").textContent=fmt(total());updateCartFab();updateChange()}
 function updateChange(){let c=Number(document.getElementById("cash").value||0);document.getElementById("change").textContent=fmt(Math.max(0,c-total()))}document.getElementById("cash").addEventListener("input",updateChange);function clearCart(){cart={};activePromo=null;document.getElementById("promoCode").value="";document.getElementById("promoStatus").textContent="";renderProducts();renderCart()}
-async function savePromo(){if(!requireAdmin())return;let code=document.getElementById("promoNewCode").value.trim().toUpperCase(),productId=document.getElementById("promoProduct").value,type=document.getElementById("promoType").value,value=Number(document.getElementById("promoValue").value);if(!code||!Number.isFinite(value)||value<=0||(type==="percent"&&value>100))return alert("Isi kode dan besaran promo dengan benar (persen maksimal 100).");try{const row={code,productId:String(productId),type,value:Number(value),active:true};const {data,error}=await sb.from(DB.promos).upsert(row,{onConflict:'code'}).select().single(); if(error) throw error; const saved=mapPromo(data); const idx=promos.findIndex(x=>x.code===code); if(idx>=0)promos[idx]=saved; else promos.push(saved); renderPromoAdmin(); alert("Promo "+code+" berhasil disimpan.");}catch(e){console.error(e);alert('Gagal menyimpan promo: '+(e.message||e));}}
+async function savePromo(){if(!requireAdmin())return;let code=document.getElementById("promoNewCode").value.trim().toUpperCase(),productId=document.getElementById("promoProduct").value,type=document.getElementById("promoType").value,value=Number(document.getElementById("promoValue").value);if(!code||!Number.isFinite(value)||value<=0||(type==="percent"&&value>100))return alert("Isi kode dan besaran promo dengan benar (persen maksimal 100).");try{
+  const pid = (!productId || productId==='all') ? null : productId;
+  const row={code,product_id:pid,type,value:Number(value),active:true};
+  // try upsert by code; fallback to manual update/insert if unique constraint missing
+  let data=null,error=null;
+  ({data,error}=await sb.from(DB.promos).upsert(row,{onConflict:'code'}).select().single());
+  if(error){
+    const ex=promos.find(p=>p.code===code);
+    if(ex && ex.id){ const r2=await sb.from(DB.promos).update(row).eq('id',ex.id).select().single(); data=r2.data; error=r2.error; }
+    else { const r2=await sb.from(DB.promos).insert(row).select().single(); data=r2.data; error=r2.error; }
+  }
+  if(error) throw error;
+  const saved=mapPromo(data); const idx=promos.findIndex(x=>x.code===code); if(idx>=0)promos[idx]=saved; else promos.push(saved); renderPromoAdmin(); alert("Promo "+code+" berhasil disimpan.");
+}catch(e){console.error(e);alert('Gagal menyimpan promo: '+(e.message||e));}}
 function renderPromoAdmin(){let sel=document.getElementById("promoProduct");if(!sel)return;sel.innerHTML='<option value="all">Semua menu</option>'+products.filter(p=>!p.archived).map(p=>`<option value="${p.id}">${p.name}</option>`).join("");document.getElementById("promoList").innerHTML=promos.length?promos.map((p,i)=>`<div class="row" style="padding:7px 0;border-bottom:1px solid var(--line)"><span><b>${p.code}</b><br><small class="muted">${p.productId==="all"?"Semua menu":products.find(x=>String(x.id)===String(p.productId))?.name||"Menu"} - ${p.type==="percent"?p.value+"%":fmt(p.value)}</small></span><button class="soft" onclick="togglePromo(${i})">${p.active===false?"Aktifkan":"Nonaktifkan"}</button></div>`).join(""):'<div class="muted">Belum ada kode promo.</div>'}
 async function togglePromo(i){const p=promos[i]; if(!p) return; const next=p.active===false; try{const {error}=await sb.from(DB.promos).update({active:next}).eq('id',p.id); if(error) throw error; p.active=next; renderPromoAdmin();}catch(e){console.error(e);alert('Gagal mengubah promo: '+(e.message||e));}}
 let pendingDigital=null;
