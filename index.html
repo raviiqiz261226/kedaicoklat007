@@ -285,7 +285,9 @@ main{padding-bottom:110px}
  <div id="digitalHint" class="sim-box hidden"><strong>MODE SIMULASI — BUKAN PEMBAYARAN NYATA</strong><div class="muted" id="digitalHintText" style="margin-top:5px">Pembayaran digital hanya diuji alurnya. Tidak ada uang yang ditransfer.</div></div>
  <div class="row" style="margin-top:10px" id="changeRow"><span class="muted">Kembalian</span><b id="change">Rp0</b></div>
  <button class="primary" style="width:100%;margin-top:13px" onclick="checkout()">Lanjutkan Transaksi</button></div>
-</div></section>
+</div>
+<div class="panel" style="margin-top:14px"><div class="panelhead"><h3>Ubah Status Menu Cepat</h3><span class="muted">Aktifkan / nonaktifkan menu</span></div><div id="quickMenuStatus"></div></div>
+</section>
 <button class="cart-fab hidden" id="cartFab" onclick="openCartDetail()">🛒 Keranjang <span id="cartFabCount">0</span></button>
 <section id="history" class="hidden"><div class="greet"><h2>Riwayat Transaksi</h2><p>Transaksi baru berstatus Sedang Dilayani. Setelah pembayaran diterima, ubah menjadi Selesai; jika pesanan dibatalkan, ubah menjadi Dibatalkan. Owner dan Kasir dapat memperbarui status.</p></div>
 <input id="searchTx" placeholder="Cari ID transaksi..." oninput="historyPage=1;renderHistory()">
@@ -439,7 +441,7 @@ function getMenuCats(){ return ["Semua", ...Array.from(new Set(products.filter(p
 let users=[];
 let currentUser=null,currentShift=null;
 
-function mapProduct(r){ return {id:Number(r.id), name:r.name, price:Number(r.price||0), unitCost:Number(r.unit_cost||0), archived:!!r.archived, lowStock:Number(r.low_stock??10), imageUrl:r.image_url||'', category:r.category||'Lainnya'}; }
+function mapProduct(r){ return {id:Number(r.id), name:r.name, price:Number(r.price||0), unitCost:Number(r.unit_cost||0), archived:!!r.archived, lowStock:Number(r.low_stock??10), imageUrl:r.image_url||'', category:r.category||'Lainnya', available:r.available!==false}; }
 function mapIngredient(r){ return {id:Number(r.id), name:r.name, unit:r.unit||'pcs', qty:Number(r.qty||0), cost:Number(r.cost||0), min:Number(r.min_qty??10), openingQty:(r.opening_qty===null||r.opening_qty===undefined)?null:Number(r.opening_qty), archived:!!r.archived, recipe:(r.recipe&&typeof r.recipe==='object')?r.recipe:{}, note:r.note||'', noteUpdatedAt:r.note_updated_at||null, noteUpdatedBy:r.note_updated_by||null}; }
 function mapUser(r){ return {id:r.id, username:r.username, password:r.password, name:r.name, role:r.role, active:r.active!==false, shift:r.shift|| (r.role==='cashier'?'shift1':null)}; }
 function mapPromo(r){ return {id:r.id, code:r.code, productId:r.product_id ?? 'all', type:r.type, value:Number(r.value||0), active:r.active!==false}; }
@@ -493,8 +495,12 @@ async function loadAll(){
 }
 
 async function saveProductRow(p){
-  const row={name:p.name, price:Number(p.price||0), unit_cost:Number(p.unitCost||0), archived:!!p.archived, low_stock:Number(p.lowStock??10), image_url:p.imageUrl||null, category:p.category||'Lainnya'};
-  if(p.id){ const {error}=await sb.from(DB.products).update(row).eq('id',p.id); if(error) throw error; }
+  const row={name:p.name, price:Number(p.price||0), unit_cost:Number(p.unitCost||0), archived:!!p.archived, low_stock:Number(p.lowStock??10), image_url:p.imageUrl||null, category:p.category||'Lainnya', available:p.available!==false};
+  if(p.id){ const {error}=await sb.from(DB.products).update(row).eq('id',p.id); if(error){ 
+      // fallback if 'available' column missing
+      const row2={...row}; delete row2.available;
+      const r2=await sb.from(DB.products).update(row2).eq('id',p.id); if(r2.error) throw r2.error;
+    } }
   else { const {data,error}=await sb.from(DB.products).insert(row).select().single(); if(error) throw error; p.id=data.id; }
 }
 async function saveProducts(){ /* kept for compatibility; individual ops save directly */ }
@@ -853,7 +859,36 @@ function isSuperAdmin(){return !!currentUser&&(currentUser.role==="superadmin"||
 function isAdmin(){return !!currentUser&&(currentUser.role==="admin"||currentUser.role==="superadmin"||currentUser.username==="superadmin")} function requireAdmin(){if(!isAdmin()){alert("Akses dibatasi. Hanya Owner yang dapat membuka pengaturan ini.");go("dashboard");return false}return true}
 function renderNav(){let items=[["dashboard","⌂","Beranda"],["cashier","▣","Kasir"],["history","◷","Riwayat"],["reports","▤","Laporan"]];items.push(["inventory","▦","Stok"]);if(isAdmin())items.push(["menu","☕","Menu"],["users","♙","Petugas"]);items.push(["logout","↪","Keluar"]);document.getElementById("mainNav").innerHTML=items.map(([id,ic,label])=>`<button onclick="${id==="logout"?"logout()":`go('${id}',this)`}"><span>${ic}</span>${label}</button>`).join("")}
 async function go(id,btn){if(document.getElementById("stockEditModal")&&!document.getElementById("stockEditModal").classList.contains("hidden"))closeStockModal();if(document.getElementById("cartFab"))document.getElementById("cartFab").classList.add("hidden");if(["menu","users"].includes(id)&&!requireAdmin())return;if(id==="inventory"&&!currentUser)return;document.querySelectorAll("main>section").forEach(s=>s.classList.add("hidden"));document.getElementById(id).classList.remove("hidden");document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));if(btn)btn.classList.add("active");if(id==="dashboard")await dashboard();if(id==="cashier"){renderProducts();renderCart()}if(id==="history"){historyPage=1;renderHistory();}if(id==="reports")await renderReports();if(id==="menu"){resetProductForm();renderMenu();renderPromoAdmin();renderRecipeEditor();}if(id==="users")renderUsers();if(id==="inventory")renderInventory()}
-function renderProducts(){let q=(document.getElementById("searchMenu").value||"").toLowerCase();const cats=getMenuCats(); if(!cats.includes(category)) category="Semua"; document.getElementById("categories").innerHTML=cats.map(c=>`<button class="${category===c?'active':''}" onclick="category='${c.replace(/'/g,"\\'")}';renderProducts()">${c}</button>`).join("");document.getElementById("products").innerHTML=products.filter(p=>!p.archived&&(category==="Semua"||(p.category||'Lainnya')===category)&&p.name.toLowerCase().includes(q)).map(p=>{let qty=cart[p.id]||0,disabled=false;return `<div class="product">${p.imageUrl?`<img src="${p.imageUrl}" alt="${p.name}" style="width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:12px;margin-bottom:8px;background:#f5eadb">`:`<div class="emoji">🥤</div>`}<b>${p.name}</b><div class="muted" style="font-size:10px;margin-bottom:2px">${p.category||'Lainnya'}</div><div class="price">${fmt(p.price)}</div><div class="product-qty">${qty?`<button onclick="changeQty(${p.id},-1)">−</button><b>${qty}</b><button ${disabled?'disabled':''} onclick="changeQty(${p.id},1)">＋</button>`:`<button style="width:100%;font-size:13px" ${disabled?'disabled':''} onclick="add(${p.id})">${disabled?'Stok habis':'＋ Tambah'}</button>`}</div></div>`}).join("");updateCartFab()}
+
+async function toggleProductAvailability(id){
+  const p=products.find(x=>x.id===id); if(!p) return;
+  const next = p.available===false ? true : false;
+  try{
+    p.available = next;
+    await saveProductRow(p);
+    renderProducts(); renderRecipeEditor();
+  }catch(e){
+    console.error(e);
+    // fallback local toggle if DB column missing
+    p.available = next;
+    renderProducts(); renderRecipeEditor();
+    alert('Status menu diubah lokal. Jika ingin tersimpan permanen, jalankan SQL tambah kolom available pada tabel products.');
+  }
+}
+function renderQuickMenuStatus(){
+  const wrap=document.getElementById('quickMenuStatus'); if(!wrap) return;
+  const list=products.filter(p=>!p.archived);
+  if(!list.length){ wrap.innerHTML='<div class="muted">Belum ada menu.</div>'; return; }
+  wrap.innerHTML = '<div class="quick-menu-status-list">' + list.map(p=>{
+    const off = p.available===false;
+    return `<div class="quick-menu-status-item"><div><b>${p.name}</b><br><small class="muted">${fmt(p.price)}</small></div><button class="btn-icon ${off?'edit':'archive'}" onclick="toggleProductAvailability(${p.id})">${off?'Aktifkan':'Matikan'}</button></div>`;
+  }).join('') + '</div>';
+}
+function renderProducts(){let q=(document.getElementById("searchMenu").value||"").toLowerCase();const cats=getMenuCats(); if(!cats.includes(category)) category="Semua"; document.getElementById("categories").innerHTML=cats.map(c=>`<button class="${category===c?'active':''}" onclick="category='${c.replace(/'/g,"\\'")}';renderProducts()">${c}</button>`).join("");document.getElementById("products").innerHTML=products.filter(p=>!p.archived&&(category==="Semua"||(p.category||'Lainnya')===category)&&p.name.toLowerCase().includes(q)).map(p=>{let qty=cart[p.id]||0,disabled=false;return `<div class="product">${p.imageUrl?`<img src="${p.imageUrl}" alt="${p.name}" style="width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:12px;margin-bottom:8px;background:#f5eadb">`:`<div class="emoji">🥤</div>`}<b>${p.name}</b><div class="muted" style="font-size:10px;margin-bottom:2px">${p.category||'Lainnya'}</div><div class="price">${fmt(p.price)}</div><div class="product-qty">${qty?`<button onclick="changeQty(${p.id},-1)">−</button><b>${qty}</b><button ${disabled?'disabled':''} onclick="changeQty(${p.id},1)">＋</button>`:`<button style="width:100%;font-size:13px" ${disabled?'disabled':''} onclick="add(${p.id})">${disabled?'Stok habis':'＋ Tambah'}</button>`}</div></div>`}).join("");updateCartFab()
+ renderQuickMenuStatus();
+}
+ renderQuickMenuStatus();
+
 function add(id){let p=products.find(x=>x.id==id);cart[id]=(cart[id]||0)+1;renderProducts();renderCart()} function changeQty(id,d){let p=products.find(x=>x.id==id),next=(cart[id]||0)+d;cart[id]=next;if(cart[id]<=0)delete cart[id];if(activePromo&&!promoEligible(activePromo))activePromo=null;renderProducts();renderCart()}
 function subtotal(){return Object.entries(cart).reduce((s,[id,q])=>{let p=products.find(p=>p.id==id);return s+(p?Number(p.price)*q:0)},0)}
 function promoEligible(pr){return Object.entries(cart).some(([id,q])=>q>0&&(pr.productId==="all"||String(pr.productId)===String(id)))}
